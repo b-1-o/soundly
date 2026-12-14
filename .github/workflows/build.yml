@@ -19,7 +19,7 @@ jobs:
       - name: Install toolchain and dependencies
         run: |
           pacman -Syu --noconfirm
-          pacman -S --noconfirm --needed base-devel cmake ninja qt6-base qt6-declarative libpulse
+          pacman -S --noconfirm --needed base-devel cmake ninja qt6-base qt6-declarative pipewire
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
