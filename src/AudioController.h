@@ -20,6 +20,8 @@ class AudioController final : public QObject
     Q_PROPERTY(double ambience READ ambience WRITE setAmbience NOTIFY settingsChanged)
     Q_PROPERTY(double width READ width WRITE setWidth NOTIFY settingsChanged)
     Q_PROPERTY(double masterGain READ masterGain WRITE setMasterGain NOTIFY settingsChanged)
+    Q_PROPERTY(double leveling READ leveling WRITE setLeveling NOTIFY settingsChanged)
+    Q_PROPERTY(double dynamicBoost READ dynamicBoost WRITE setDynamicBoost NOTIFY settingsChanged)
     Q_PROPERTY(QString preset READ preset NOTIFY settingsChanged)
 
 public:
@@ -35,6 +37,8 @@ public:
     double ambience() const noexcept { return m_ambience; }
     double width() const noexcept { return m_width; }
     double masterGain() const noexcept { return m_masterGain; }
+    double leveling() const noexcept { return m_leveling; }
+    double dynamicBoost() const noexcept { return m_dynamicBoost; }
     QString preset() const { return m_preset; }
 
     Q_INVOKABLE void toggle();
@@ -48,6 +52,8 @@ public:
     void setAmbience(double value);
     void setWidth(double value);
     void setMasterGain(double value);
+    void setLeveling(double value);
+    void setDynamicBoost(double value);
 
 signals:
     void activeChanged();
@@ -66,6 +72,8 @@ private:
     double m_ambience{1.0};
     double m_width{2.0};
     double m_masterGain{-2.0};
+    double m_leveling{1.5};
+    double m_dynamicBoost{1.0};
     QString m_preset{QStringLiteral("Balanced")};
     QString m_status{QStringLiteral("Ready · PipeWire audio backend")};
 };
