@@ -11,7 +11,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Soundly"));
     QGuiApplication::setOrganizationName(QStringLiteral("B1O"));
-    QGuiApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QGuiApplication::setApplicationVersion(QStringLiteral("0.2.0"));
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/Soundly/data/soundly.svg")));
 
     AudioController controller;
