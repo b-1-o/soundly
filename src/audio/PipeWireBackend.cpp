@@ -1,7 +1,6 @@
 #include "PipeWireBackend.h"
 
 #include <spa/param/audio/format-utils.h>
-#include <spa/utils/json.h>
 #include <spa/utils/result.h>
 
 #include <QByteArray>
@@ -152,8 +151,9 @@ void PipeWireBackend::registryGlobalCallback(void *userdata, std::uint32_t id,
     if (metadataName == nullptr || !spa_streq(metadataName, "default"))
         return;
 
+    (void)version;
     self->m_metadata = static_cast<pw_metadata *>(
-        pw_registry_bind(self->m_registry, id, type, std::min(version, PW_VERSION_METADATA), 0));
+        pw_registry_bind(self->m_registry, id, type, PW_VERSION_METADATA, 0));
     if (self->m_metadata == nullptr)
         return;
 
