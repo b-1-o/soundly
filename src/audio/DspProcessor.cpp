@@ -150,7 +150,8 @@ void DspProcessor::configureForSampleRate(std::uint32_t sampleRate) noexcept
             std::llround(ReverbDelayRight[i] * rate / 48000.0));
         m_reverbLengthLeft[i] = std::clamp<std::size_t>(leftLength, 1, ReverbBufferSize - 1);
         m_reverbLengthRight[i] = std::clamp<std::size_t>(rightLength, 1, ReverbBufferSize - 1);
-        m_reverbPosition[i] %= std::min(m_reverbLengthLeft[i], m_reverbLengthRight[i]);
+        m_reverbPositionLeft[i] %= m_reverbLengthLeft[i];
+        m_reverbPositionRight[i] %= m_reverbLengthRight[i];
     }
 
     m_limiterDelayLength = std::clamp<std::size_t>(
@@ -207,7 +208,6 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
         m_masterGainDb.load(std::memory_order_relaxed) / 20.0F);
     const float outputGainTarget = masterGain * dynamicGain * m_levelingGain;
 
-    const float parameterAlpha = smoothingCoefficient(rate, 12.0);
     const float coefficientAlpha = smoothingCoefficient(rate, 18.0);
     const float claritySmoothing = smoothingCoefficient(rate, 8.0);
     const float ambienceSmoothing = smoothingCoefficient(rate, 30.0);
@@ -217,8 +217,6 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
     constexpr float reverbFeedback = 0.72F;
     constexpr float reverbDamping = 0.22F;
     constexpr float limiterReleaseMs = 90.0F;
-
-    (void)parameterAlpha;
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
         float left = samples[frame * 2U];
@@ -254,12 +252,8 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
             std::array<float, 4> tapsLeft{};
             std::array<float, 4> tapsRight{};
             for (std::size_t line = 0; line < 4; ++line) {
-                const std::size_t readLeft =
-                    (m_reverbPosition[line] + m_reverbLengthLeft[line] - 1U) %
-                    m_reverbLengthLeft[line];
-                const std::size_t readRight =
-                    (m_reverbPosition[line] + m_reverbLengthRight[line] - 1U) %
-                    m_reverbLengthRight[line];
+                const std::size_t readLeft = m_reverbPositionLeft[line];
+                const std::size_t readRight = m_reverbPositionRight[line];
                 tapsLeft[line] = m_reverbDampLeft[line] =
                     m_reverbDampLeft[line] +
                     reverbDamping * (m_reverbLeft[line][readLeft] - m_reverbDampLeft[line]);
@@ -284,26 +278,26 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
             const float crossLeft = left + 0.12F * right;
             const float crossRight = right + 0.12F * left;
             for (std::size_t line = 0; line < 4; ++line) {
-                m_reverbLeft[line][m_reverbPosition[line]] =
+                m_reverbLeft[line][m_reverbPositionLeft[line]] =
                     crossLeft * 0.25F + reverbFeedback * matrixLeft[line];
-                m_reverbRight[line][m_reverbPosition[line]] =
+                m_reverbRight[line][m_reverbPositionRight[line]] =
                     crossRight * 0.25F + reverbFeedback * matrixRight[line];
-            }
-            for (std::size_t line = 0; line < 4; ++line) {
-                m_reverbPosition[line] =
-                    (m_reverbPosition[line] + 1U) %
-                    std::min(m_reverbLengthLeft[line], m_reverbLengthRight[line]);
+                m_reverbPositionLeft[line] =
+                    (m_reverbPositionLeft[line] + 1U) % m_reverbLengthLeft[line];
+                m_reverbPositionRight[line] =
+                    (m_reverbPositionRight[line] + 1U) % m_reverbLengthRight[line];
             }
 
             wetLeft = sumLeft * 0.25F;
             wetRight = sumRight * 0.25F;
         } else {
             for (std::size_t line = 0; line < 4; ++line) {
-                m_reverbLeft[line][m_reverbPosition[line]] = 0.0F;
-                m_reverbRight[line][m_reverbPosition[line]] = 0.0F;
-                m_reverbPosition[line] =
-                    (m_reverbPosition[line] + 1U) %
-                    std::min(m_reverbLengthLeft[line], m_reverbLengthRight[line]);
+                m_reverbLeft[line][m_reverbPositionLeft[line]] = 0.0F;
+                m_reverbRight[line][m_reverbPositionRight[line]] = 0.0F;
+                m_reverbPositionLeft[line] =
+                    (m_reverbPositionLeft[line] + 1U) % m_reverbLengthLeft[line];
+                m_reverbPositionRight[line] =
+                    (m_reverbPositionRight[line] + 1U) % m_reverbLengthRight[line];
             }
         }
 
