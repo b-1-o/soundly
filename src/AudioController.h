@@ -16,8 +16,10 @@ class AudioController final : public QObject
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString outputDevice READ outputDevice NOTIFY statusChanged)
     Q_PROPERTY(quint32 sampleRate READ sampleRate NOTIFY statsChanged)
+    Q_PROPERTY(quint32 outputSampleRate READ outputSampleRate NOTIFY statsChanged)
     Q_PROPERTY(qulonglong underrunFrames READ underrunFrames NOTIFY statsChanged)
     Q_PROPERTY(qulonglong overrunFrames READ overrunFrames NOTIFY statsChanged)
+    Q_PROPERTY(qulonglong bufferStarvationEvents READ bufferStarvationEvents NOTIFY statsChanged)
     Q_PROPERTY(QVariantList eqBands READ eqBands NOTIFY settingsChanged)
     Q_PROPERTY(double bass READ bass WRITE setBass NOTIFY settingsChanged)
     Q_PROPERTY(double clarity READ clarity WRITE setClarity NOTIFY settingsChanged)
@@ -36,8 +38,10 @@ public:
     QString status() const { return m_status; }
     QString outputDevice() const;
     quint32 sampleRate() const noexcept;
+    quint32 outputSampleRate() const noexcept;
     qulonglong underrunFrames() const noexcept;
     qulonglong overrunFrames() const noexcept;
+    qulonglong bufferStarvationEvents() const noexcept;
     QVariantList eqBands() const;
     double bass() const noexcept { return m_bass; }
     double clarity() const noexcept { return m_clarity; }
