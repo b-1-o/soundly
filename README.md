@@ -12,9 +12,10 @@ Soundly is a native Linux system-wide audio enhancer for PipeWire and WirePlumbe
 - Recovery logic for a stale Soundly default left behind after an earlier process disappears: it selects an available physical sink rather than treating the missing virtual sink as a usable output.
 - A lock-free single-producer/single-consumer float ring buffer with bounded capacity (2048 stereo frames at 48 kHz).
 - Separate counters for underrun frames, overrun frames and PipeWire buffer-starvation events.
-- 10-band peaking EQ (±12 dB), 90 Hz bass shaping, harmonic exciter and stereo width.
-- Four-line stereo feedback-delay network for a dense plate-style reverb.
+- 10-band peaking EQ (±12 dB), a broad low-shelf bass stage with harmonic enhancement, and a high-shelf clarity stage with harmonic excitation.
+- Adjustable stereo width and a four-line stereo feedback-delay network for spatial ambience.
 - RMS-based volume leveling, dynamic gain and a 0.75 ms look-ahead peak limiter.
+- Stronger ready-made Balanced, Enhanced, Music, Spatial, Bass, Gaming and Cinema profiles with output headroom.
 - Smooth EQ coefficient and effect-parameter transitions.
 - DSP rate follows the virtual sink's negotiated rate (22.05–192 kHz); output device rate is tracked separately.
 - Balanced, Music, Spatial, Bass, Gaming and Cinema presets.
@@ -57,7 +58,7 @@ If Soundly is terminated unexpectedly, PipeWire removes its client streams and v
 
 ## Testing status
 
-GitHub Actions builds the application on Arch Linux and runs DSP safety tests across 22.05, 44.1, 48, 88.2, 96, 176.4 and 192 kHz, including sample-rate changes while processing.
+GitHub Actions builds the application on Arch Linux and runs DSP safety tests across 22.05, 44.1, 48, 88.2, 96, 176.4 and 192 kHz, including sample-rate changes while processing. It also checks that bass and clarity processing measurably alter low- and high-frequency test tones relative to the flat signal.
 
 CI does **not** provide a logged-in desktop PipeWire graph or physical DAC. Therefore, system-wide routing, per-application behavior, clean/crash recovery, output latency and underrun/overrun behavior are not yet hardware-verified. Follow [the real-device test checklist](docs/REAL_DEVICE_TEST.md) on CachyOS before treating this as a daily-use audio processor.
 
