@@ -10,21 +10,21 @@ ApplicationWindow {
     minimumHeight: 560
     visible: true
     title: "Soundly"
-    color: "#0d0a10"
-    palette.highlight: "#c6a0e8"
+    color: "#0b0e14"
+    palette.highlight: "#60a5fa"
     palette.buttonText: "#f4eff8"
     palette.text: "#f4eff8"
 
-    property color accent: "#c6a0e8"
-    property color mainText: "#f5f0f7"
-    property color mutedText: "#a39aaa"
-    property color fineBorder: "#4b4052"
+    property color accent: "#60a5fa"
+    property color mainText: "#e2e8f0"
+    property color mutedText: "#94a3b8"
+    property color fineBorder: "#334155"
 
     background: Rectangle {
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#17101d" }
+            GradientStop { position: 0.0; color: "#111827" }
             GradientStop { position: 0.48; color: "#100e15" }
-            GradientStop { position: 1.0; color: "#0a0b10" }
+            GradientStop { position: 1.0; color: "#070b12" }
         }
 
         Rectangle {
@@ -35,8 +35,8 @@ ApplicationWindow {
             y: -height * 0.56
             opacity: 0.20
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#704d89" }
-                GradientStop { position: 1.0; color: "#17101d" }
+                GradientStop { position: 0.0; color: "#3b82f6" }
+                GradientStop { position: 1.0; color: "#111827" }
             }
         }
 
@@ -48,16 +48,16 @@ ApplicationWindow {
             y: parent.height * 0.56
             opacity: 0.12
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#685078" }
+                GradientStop { position: 0.0; color: "#8b5cf6" }
                 GradientStop { position: 1.0; color: "#100e15" }
             }
         }
     }
 
     component GlassCard: Rectangle {
-        radius: 17
-        color: "#b51f1927"
-        border.color: "#42eee0f5"
+        radius: 20
+        color: "#b5141b24"
+        border.color: "#553b82f6"
         border.width: 1
 
         Rectangle {
@@ -66,7 +66,7 @@ ApplicationWindow {
             anchors.top: parent.top
             height: 1
             radius: 1
-            color: "#36ffffff"
+            color: "#25ffffff"
         }
     }
 
@@ -80,13 +80,13 @@ ApplicationWindow {
             width: control.availableWidth
             height: 4
             radius: 3
-            color: "#403847"
+            color: "#334155"
 
             Rectangle {
                 width: control.visualPosition * parent.width
                 height: parent.height
                 radius: 3
-                color: "#b891d4"
+                color: "#60a5fa"
             }
         }
 
@@ -96,8 +96,8 @@ ApplicationWindow {
             width: 13
             height: 13
             radius: 7
-            color: "#f2e8fa"
-            border.color: "#bd94d8"
+            color: "#eff6ff"
+            border.color: "#a78bfa"
             border.width: 1
         }
     }
@@ -113,14 +113,14 @@ ApplicationWindow {
             width: 4
             height: control.availableHeight
             radius: 3
-            color: "#403847"
+            color: "#334155"
 
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: (1.0 - control.visualPosition) * parent.height
                 radius: 3
-                color: "#b891d4"
+                color: "#60a5fa"
             }
         }
 
@@ -130,16 +130,16 @@ ApplicationWindow {
             width: 15
             height: 8
             radius: 4
-            color: "#f2e8fa"
-            border.color: "#bd94d8"
+            color: "#eff6ff"
+            border.color: "#a78bfa"
             border.width: 1
         }
     }
 
     header: Rectangle {
         implicitHeight: 68
-        color: "#7417111d"
-        border.color: "#2d2634"
+        color: "#a80b0e14"
+        border.color: "#1f2a36"
 
         RowLayout {
             anchors.fill: parent
@@ -152,10 +152,10 @@ ApplicationWindow {
                 height: 36
                 radius: 12
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#493457" }
-                    GradientStop { position: 1.0; color: "#251a30" }
+                    GradientStop { position: 0.0; color: "#344969" }
+                    GradientStop { position: 1.0; color: "#1a2436" }
                 }
-                border.color: "#756084"
+                border.color: "#49658c"
 
                 Text {
                     anchors.centerIn: parent
@@ -173,7 +173,7 @@ ApplicationWindow {
                     color: window.mainText
                     font.pixelSize: 15
                     font.weight: Font.DemiBold
-                    font.letterSpacing: 2.1
+                    font.letterSpacing: 1.8
                 }
                 Text {
                     text: "AUDIO CONTROL"
@@ -187,8 +187,8 @@ ApplicationWindow {
 
             Rectangle {
                 radius: 9
-                color: soundly.active ? "#352842" : "#25212a"
-                border.color: soundly.active ? "#806398" : "#47404c"
+                color: soundly.active ? "#1d2e45" : "#1a202c"
+                border.color: soundly.active ? "#426b9a" : "#3a4657"
                 implicitWidth: activeLabel.implicitWidth + 18
                 implicitHeight: 28
 
@@ -201,13 +201,13 @@ ApplicationWindow {
                         height: 6
                         radius: 3
                         anchors.verticalCenter: parent.verticalCenter
-                        color: soundly.active ? "#c6a0e8" : "#77717e"
+                        color: soundly.active ? "#60a5fa" : "#77717e"
                     }
 
                     Text {
                         id: activeLabel
                         text: soundly.active ? "ACTIVE" : "IDLE"
-                        color: soundly.active ? "#e3cef2" : "#aaa3b0"
+                        color: soundly.active ? "#bfdbfe" : "#aaa3b0"
                         font.pixelSize: 8
                         font.weight: Font.DemiBold
                         font.letterSpacing: 1.1
@@ -223,7 +223,7 @@ ApplicationWindow {
 
                 contentItem: Text {
                     text: parent.text
-                    color: "#1b1421"
+                    color: "#101827"
                     font.pixelSize: 10
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
@@ -232,8 +232,8 @@ ApplicationWindow {
                 background: Rectangle {
                     radius: 10
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: "#e3c5f5" }
-                        GradientStop { position: 1.0; color: "#b38bcf" }
+                        GradientStop { position: 0.0; color: "#93c5fd" }
+                        GradientStop { position: 1.0; color: "#a78bfa" }
                     }
                 }
             }
@@ -303,7 +303,7 @@ ApplicationWindow {
                     Rectangle {
                         width: 1
                         height: 43
-                        color: "#493e50"
+                        color: "#334155"
                     }
 
                     ColumnLayout {
@@ -333,8 +333,8 @@ ApplicationWindow {
                             palette.text: window.mainText
 
                             background: Rectangle {
-                                color: "#76352a40"
-                                border.color: "#65546e"
+                                color: "#9e1a2432"
+                                border.color: "#40516b"
                                 radius: 9
                             }
 
@@ -409,7 +409,7 @@ ApplicationWindow {
 
                                 Text {
                                     text: soundly.eqBands[index].toFixed(1)
-                                    color: "#d9c2ec"
+                                    color: "#bfdbfe"
                                     font.pixelSize: 7
                                     Layout.alignment: Qt.AlignHCenter
                                 }
@@ -484,9 +484,9 @@ ApplicationWindow {
                             spacing: 0
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Bass"; color: "#e9deef"; font.pixelSize: 9 }
+                                Text { text: "Bass"; color: "#e2e8f0"; font.pixelSize: 9 }
                                 Item { Layout.fillWidth: true }
-                                Text { text: soundly.bass.toFixed(1); color: "#d4b5ec"; font.pixelSize: 9 }
+                                Text { text: soundly.bass.toFixed(1); color: "#93c5fd"; font.pixelSize: 9 }
                             }
                             GlassSlider {
                                 id: bassSlider
@@ -503,9 +503,9 @@ ApplicationWindow {
                             spacing: 0
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Clarity"; color: "#e9deef"; font.pixelSize: 9 }
+                                Text { text: "Clarity"; color: "#e2e8f0"; font.pixelSize: 9 }
                                 Item { Layout.fillWidth: true }
-                                Text { text: soundly.clarity.toFixed(1); color: "#d4b5ec"; font.pixelSize: 9 }
+                                Text { text: soundly.clarity.toFixed(1); color: "#93c5fd"; font.pixelSize: 9 }
                             }
                             GlassSlider {
                                 id: claritySlider
@@ -522,9 +522,9 @@ ApplicationWindow {
                             spacing: 0
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Stereo width"; color: "#e9deef"; font.pixelSize: 9 }
+                                Text { text: "Stereo width"; color: "#e2e8f0"; font.pixelSize: 9 }
                                 Item { Layout.fillWidth: true }
-                                Text { text: soundly.width.toFixed(1); color: "#d4b5ec"; font.pixelSize: 9 }
+                                Text { text: soundly.width.toFixed(1); color: "#93c5fd"; font.pixelSize: 9 }
                             }
                             GlassSlider {
                                 id: widthSlider
@@ -541,9 +541,9 @@ ApplicationWindow {
                             spacing: 0
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Ambience"; color: "#e9deef"; font.pixelSize: 9 }
+                                Text { text: "Ambience"; color: "#e2e8f0"; font.pixelSize: 9 }
                                 Item { Layout.fillWidth: true }
-                                Text { text: soundly.ambience.toFixed(1); color: "#d4b5ec"; font.pixelSize: 9 }
+                                Text { text: soundly.ambience.toFixed(1); color: "#93c5fd"; font.pixelSize: 9 }
                             }
                             GlassSlider {
                                 id: ambienceSlider
@@ -560,9 +560,9 @@ ApplicationWindow {
                             spacing: 0
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Leveling"; color: "#e9deef"; font.pixelSize: 9 }
+                                Text { text: "Leveling"; color: "#e2e8f0"; font.pixelSize: 9 }
                                 Item { Layout.fillWidth: true }
-                                Text { text: soundly.leveling.toFixed(1); color: "#d4b5ec"; font.pixelSize: 9 }
+                                Text { text: soundly.leveling.toFixed(1); color: "#93c5fd"; font.pixelSize: 9 }
                             }
                             GlassSlider {
                                 id: levelingSlider
@@ -579,9 +579,9 @@ ApplicationWindow {
                             spacing: 0
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Dynamic boost"; color: "#e9deef"; font.pixelSize: 9 }
+                                Text { text: "Dynamic boost"; color: "#e2e8f0"; font.pixelSize: 9 }
                                 Item { Layout.fillWidth: true }
-                                Text { text: soundly.dynamicBoost.toFixed(1); color: "#d4b5ec"; font.pixelSize: 9 }
+                                Text { text: soundly.dynamicBoost.toFixed(1); color: "#93c5fd"; font.pixelSize: 9 }
                             }
                             GlassSlider {
                                 id: dynamicSlider
@@ -620,7 +620,7 @@ ApplicationWindow {
                         Item { Layout.fillWidth: true }
                         Text {
                             text: soundly.masterGain.toFixed(1) + " dB"
-                            color: "#d9bced"
+                            color: "#bfdbfe"
                             font.pixelSize: 10
                             font.weight: Font.DemiBold
                         }
@@ -661,7 +661,7 @@ ApplicationWindow {
                     text: soundly.active
                         ? soundly.sampleRate + " Hz"
                         : ""
-                    color: "#c9b0d8"
+                    color: "#a5b4fc"
                     font.pixelSize: 8
                 }
             }
