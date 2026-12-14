@@ -44,6 +44,7 @@ private:
 
     static void contextStateCallback(pa_context *context, void *userdata);
     static void streamStateCallback(pa_stream *stream, void *userdata);
+    static void operationStateCallback(pa_operation *operation, void *userdata);
     static void serverInfoCallback(pa_context *context, const pa_server_info *info, void *userdata);
     static void sinkInfoCallback(pa_context *context, const pa_sink_info *info, int eol, void *userdata);
     static void moduleCallback(pa_context *context, std::uint32_t index, void *userdata);
@@ -52,6 +53,7 @@ private:
     static void playbackWriteCallback(pa_stream *stream, std::size_t bytes, void *userdata);
 
     bool waitForContextReady();
+    bool waitForOperation(pa_operation *operation);
     bool waitForStreamReady(pa_stream *stream);
     bool querySinkIndex(const char *name, std::uint32_t &index);
     bool moveSinkInputs(std::uint32_t targetSink, bool onlyFromVirtual);
