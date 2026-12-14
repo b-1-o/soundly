@@ -74,4 +74,5 @@ private:
     bool m_running{false};
     bool m_collectVirtualOnly{false};
     std::vector<std::pair<std::uint32_t, std::uint32_t>> m_sinkInputRoutes;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> m_selectedSinkInputs;
 };
