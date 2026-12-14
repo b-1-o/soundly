@@ -47,6 +47,8 @@ void AudioController::syncDsp()
     m_processor.setAmbience(static_cast<float>(m_ambience));
     m_processor.setWidth(static_cast<float>(m_width));
     m_processor.setMasterGain(static_cast<float>(m_masterGain));
+    m_processor.setLeveling(static_cast<float>(m_leveling));
+    m_processor.setDynamicBoost(static_cast<float>(m_dynamicBoost));
     emit settingsChanged();
 }
 
@@ -131,6 +133,22 @@ void AudioController::setMasterGain(double value)
     emit settingsChanged();
 }
 
+void AudioController::setLeveling(double value)
+{
+    m_leveling = std::clamp(value, 0.0, 10.0);
+    m_processor.setLeveling(static_cast<float>(m_leveling));
+    m_preset = QStringLiteral("Custom");
+    emit settingsChanged();
+}
+
+void AudioController::setDynamicBoost(double value)
+{
+    m_dynamicBoost = std::clamp(value, 0.0, 10.0);
+    m_processor.setDynamicBoost(static_cast<float>(m_dynamicBoost));
+    m_preset = QStringLiteral("Custom");
+    emit settingsChanged();
+}
+
 void AudioController::applyPreset(const QString &name)
 {
     m_preset = name;
@@ -139,21 +157,27 @@ void AudioController::applyPreset(const QString &name)
     if (name == QStringLiteral("Music")) {
         m_eq = {-1.0, 0.5, 1.0, 0.0, -0.5, 1.0, 1.5, 1.0, 0.5, -0.5};
         m_bass = 3.2; m_clarity = 3.5; m_ambience = 1.5; m_width = 3.0; m_masterGain = -3.0;
+        m_leveling = 1.5; m_dynamicBoost = 2.0;
     } else if (name == QStringLiteral("Spatial")) {
         m_eq = {-1.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0};
         m_bass = 1.5; m_clarity = 2.5; m_ambience = 2.5; m_width = 7.0; m_masterGain = -4.0;
+        m_leveling = 1.0; m_dynamicBoost = 1.0;
     } else if (name == QStringLiteral("Bass")) {
         m_eq = {1.0, 1.5, 1.0, 0.0, -0.5, 0.0, 0.0, 0.0, 0.0, 0.0};
         m_bass = 6.0; m_clarity = 1.5; m_ambience = 0.5; m_width = 1.5; m_masterGain = -5.0;
+        m_leveling = 2.0; m_dynamicBoost = 2.0;
     } else if (name == QStringLiteral("Gaming")) {
         m_eq = {0.0, -0.5, -0.5, 0.5, 1.5, 2.0, 1.5, 1.0, 0.5, 0.0};
         m_bass = 0.5; m_clarity = 2.0; m_ambience = 0.0; m_width = 2.5; m_masterGain = -3.0;
+        m_leveling = 0.5; m_dynamicBoost = 0.5;
     } else if (name == QStringLiteral("Cinema")) {
         m_eq = {2.0, 1.5, 0.5, 0.0, 0.0, 0.5, 1.0, 1.5, 1.0, 0.5};
         m_bass = 3.5; m_clarity = 2.5; m_ambience = 3.0; m_width = 5.0; m_masterGain = -5.0;
+        m_leveling = 2.0; m_dynamicBoost = 1.5;
     } else {
         m_preset = QStringLiteral("Balanced");
         m_bass = 2.0; m_clarity = 2.0; m_ambience = 1.0; m_width = 2.0; m_masterGain = -2.0;
+        m_leveling = 1.5; m_dynamicBoost = 1.0;
     }
 
     syncDsp();
