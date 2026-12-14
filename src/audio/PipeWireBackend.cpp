@@ -323,54 +323,62 @@ bool PipeWireBackend::bindDefaultMetadata()
 
 bool PipeWireBackend::resolveOriginalOutput(QString &errorMessage)
 {
-    std::string defaultValue = m_currentRuntimeSinkValue;
-    if (defaultValue.empty())
-        defaultValue = m_currentConfiguredSinkValue;
+    const auto findPhysicalSink = [this](const std::string &metadataValue) {
+        const std::string name = jsonSinkName(metadataValue);
+        if (name.empty() || name == VirtualSinkName)
+            return m_audioSinks.end();
 
-    m_originalRuntimeSinkValue = m_currentRuntimeSinkValue;
-    m_originalConfiguredSinkValue = m_currentConfiguredSinkValue;
+        const auto found = m_audioSinks.find(name);
+        if (found == m_audioSinks.end() || found->second.isVirtual)
+            return m_audioSinks.end();
 
-    m_originalSinkName = jsonSinkName(defaultValue);
+        return found;
+    };
 
-    auto sink = m_originalSinkName.empty()
-        ? m_audioSinks.end()
-        : m_audioSinks.find(m_originalSinkName);
-    if (sink == m_audioSinks.end() || sink->second.isVirtual) {
-        // A previous Soundly process may have crashed after changing the
-        // default metadata. In that case the remembered virtual node no
-        // longer exists; choose the highest-priority physical sink instead.
-        sink = m_audioSinks.end();
+    // Prefer the currently effective runtime target. If it is a stale
+    // Soundly node, try the user's configured physical default before using
+    // the session-priority fallback.
+    auto sink = findPhysicalSink(m_currentRuntimeSinkValue);
+    if (sink == m_audioSinks.end())
+        sink = findPhysicalSink(m_currentConfiguredSinkValue);
+
+    if (sink == m_audioSinks.end()) {
         for (auto candidate = m_audioSinks.begin(); candidate != m_audioSinks.end(); ++candidate) {
             if (candidate->second.isVirtual || candidate->first == VirtualSinkName)
                 continue;
+
             if (sink == m_audioSinks.end() ||
                 candidate->second.priority > sink->second.priority)
                 sink = candidate;
         }
-        if (sink == m_audioSinks.end()) {
-            errorMessage = QStringLiteral("No physical PipeWire audio output is available.");
-            return false;
-        }
-        m_originalSinkName = sink->first;
     }
+
+    if (sink == m_audioSinks.end()) {
+        errorMessage = QStringLiteral("No physical PipeWire audio output is available.");
+        return false;
+    }
+
+    m_originalSinkName = sink->first;
+    m_originalSinkId = sink->second.id;
+    m_originalSinkDescription = sink->second.description.empty()
+        ? m_originalSinkName : sink->second.description;
 
     const std::string fallbackValue = sinkJson(m_originalSinkName.c_str());
     const auto sanitizePreviousDefault = [this, &fallbackValue](const std::string &value) {
         if (value.empty())
             return value;
+
         const std::string name = jsonSinkName(value);
         const auto existing = m_audioSinks.find(name);
         if (existing != m_audioSinks.end() && !existing->second.isVirtual &&
             name != VirtualSinkName)
             return value;
+
         return fallbackValue;
     };
 
     m_originalRuntimeSinkValue = sanitizePreviousDefault(m_currentRuntimeSinkValue);
     m_originalConfiguredSinkValue = sanitizePreviousDefault(m_currentConfiguredSinkValue);
-    m_originalSinkId = sink->second.id;
-    m_originalSinkDescription = sink->second.description.empty()
-        ? m_originalSinkName : sink->second.description;
     return true;
 }
 
