@@ -4,13 +4,20 @@ Soundly is a native Linux system-wide audio enhancer. It routes desktop audio th
 
 **Target:** CachyOS / Arch Linux, PipeWire with its PulseAudio compatibility server.
 
-## Current status
+## Current implementation
 
-The repository is being bootstrapped. The first milestone is a working end-to-end audio route:
+- System-wide virtual output and return to the original physical sink.
+- 10-band peaking equalizer (±12 dB).
+- 90 Hz bass shaping.
+- High-frequency harmonic exciter.
+- Stereo width using mid/side processing.
+- Short stereo ambience effect.
+- RMS-based volume leveling.
+- Dynamic output boost and peak control.
+- Balanced, Music, Spatial, Bass, Gaming and Cinema presets.
+- Persistent user settings.
 
-`applications -> Soundly virtual sink -> DSP -> original output device`
-
-The initial engine includes a 10-band peaking EQ, bass shaping, harmonic exciter, stereo width, ambience, master gain and a safety peak limiter. DSP controls are implemented locally; the project does not depend on EasyEffects or third-party effect hosts.
+The DSP is original Soundly code. It is not a port or a copy of FXSound's implementation.
 
 ## Build dependencies
 
@@ -33,23 +40,25 @@ git clone https://github.com/b-1-o/soundly.git
 cd soundly
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
+ctest --test-dir build --output-on-failure
 ./build/soundly
 ```
 
 ## Audio routing and safety
 
-Soundly creates a temporary virtual sink while enabled, remembers the previous default output, routes desktop streams through the processing engine and restores the previous default on shutdown. The original physical output is never removed or reconfigured.
+Soundly creates a temporary virtual sink while enabled, remembers the current default output and moves active desktop streams through the virtual sink. Processed stereo audio is sent to the original physical output. Disabling Soundly restores the original default output and returns the streams it moved. The physical DAC is not reconfigured.
 
-The initial backend uses the PulseAudio protocol exposed by PipeWire (`pipewire-pulse`) because it provides a stable way to create a virtual sink and connect capture/playback streams. Native PipeWire graph management can replace this adapter later without changing the DSP API.
+The current backend uses the PulseAudio protocol exposed by PipeWire (`pipewire-pulse`) to create the virtual sink and connect capture/playback streams. A native PipeWire graph backend can replace this adapter later without changing the DSP API.
 
-If startup fails, Soundly should leave the existing audio route untouched and show a clear error.
+If startup fails, Soundly reports the error and attempts to leave the existing audio route untouched. Audio routing must be tested on the target desktop before this prototype is considered production-ready.
 
 ## Project structure
 
-- `src/audio/DspProcessor.*` — real-time, allocation-free DSP.
+- `src/audio/DspProcessor.*` — real-time DSP.
 - `src/audio/PulseAudioBackend.*` — virtual sink, capture, processing and output.
-- `src/AudioController.*` — UI-facing controls and presets.
+- `src/AudioController.*` — UI controls, presets and settings persistence.
 - `qml/Main.qml` — desktop interface.
+- `tests/dsp_smoke.cpp` — DSP safety smoke test.
 
 ## License
 
