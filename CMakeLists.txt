@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Quick Qml)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Quick Qml Widgets)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 
@@ -36,6 +36,7 @@ target_include_directories(soundly PRIVATE src)
 target_link_libraries(soundly PRIVATE
     Qt6::Quick
     Qt6::Qml
+    Qt6::Widgets
     PkgConfig::PIPEWIRE
 )
 
