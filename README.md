@@ -7,14 +7,16 @@ Soundly is a native Linux system-wide audio enhancer for PipeWire and WirePlumbe
 - Native PipeWire virtual sink implemented with `pw_stream` and `media.class=Audio/Sink`.
 - Processed playback stream targeting the previously selected physical audio device.
 - Runtime and configured default-sink metadata updates through PipeWire's metadata API.
-- Per-stream `target.node` routing for active playback streams.
+- Per-stream `target.object` metadata routing for active playback streams (the current WirePlumber mechanism).
 - Previous default-sink and per-stream target metadata restoration when Soundly is disabled cleanly.
-- A lock-free single-producer/single-consumer audio ring buffer with underrun and overrun counters.
-- 10-band peaking EQ (±12 dB), 90 Hz bass shaping, harmonic exciter, stereo width.
+- Recovery logic for a stale Soundly default left behind after an earlier process disappears: it selects an available physical sink rather than treating the missing virtual sink as a usable output.
+- A lock-free single-producer/single-consumer float ring buffer with bounded capacity (2048 stereo frames at 48 kHz).
+- Separate counters for underrun frames, overrun frames and PipeWire buffer-starvation events.
+- 10-band peaking EQ (±12 dB), 90 Hz bass shaping, harmonic exciter and stereo width.
 - Four-line stereo feedback-delay network for a dense plate-style reverb.
 - RMS-based volume leveling, dynamic gain and a 0.75 ms look-ahead peak limiter.
 - Smooth EQ coefficient and effect-parameter transitions.
-- DSP sample-rate configuration follows the PipeWire negotiated audio rate (22.05–192 kHz).
+- DSP rate follows the virtual sink's negotiated rate (22.05–192 kHz); output device rate is tracked separately.
 - Balanced, Music, Spatial, Bass, Gaming and Cinema presets.
 - Persistent user settings.
 
@@ -47,15 +49,17 @@ ctest --test-dir build --output-on-failure
 
 ## Audio routing and recovery
 
-Soundly creates a PipeWire `Audio/Sink` virtual node, routes current application playback streams to it through WirePlumber's `target.node` metadata, and creates a second native PipeWire output stream connected to the original physical sink.
+Soundly creates a PipeWire `Audio/Sink` virtual node, routes current application playback streams to it through WirePlumber's per-stream `target.object` metadata, and creates a second native PipeWire output stream connected to the original physical sink. The runtime and configured default-sink metadata are also switched while Soundly is active, so newly created application streams follow the virtual sink.
 
-When disabled normally, it restores the previous per-stream targets and the previous runtime/configured default sink metadata. The physical DAC itself is never reconfigured.
+When disabled normally, Soundly restores the previous per-stream targets and the previous runtime/configured default-sink metadata. The physical DAC itself is never reconfigured.
 
-If Soundly is terminated unexpectedly, PipeWire removes its client streams and virtual sink when the client connection disappears. WirePlumber can then re-evaluate the missing default node and fall back to an available physical sink; this crash-recovery behavior must still be verified on a live CachyOS/WirePlumber session. A clean shutdown explicitly restores the original metadata.
+If Soundly is terminated unexpectedly, PipeWire removes its client streams and virtual sink when the client connection disappears. WirePlumber can re-evaluate the missing target and choose an available device. On the next Soundly start, a stale default pointing to a missing Soundly node is detected and replaced with an available physical sink as the recovery target. This still requires validation on a live CachyOS/WirePlumber session; desktop policies and other audio managers can affect routing.
 
 ## Testing status
 
-CI builds and runs DSP tests on Arch Linux. CI does not provide a live desktop PipeWire graph or physical DAC, so system routing, native client coverage, underruns, latency and device handoff must be tested on a real CachyOS session before calling the backend production-ready.
+GitHub Actions builds the application on Arch Linux and runs DSP safety tests across 22.05, 44.1, 48, 88.2, 96, 176.4 and 192 kHz, including sample-rate changes while processing.
+
+CI does **not** provide a logged-in desktop PipeWire graph or physical DAC. Therefore, system-wide routing, per-application behavior, clean/crash recovery, output latency and underrun/overrun behavior are not yet hardware-verified. Follow [the real-device test checklist](docs/REAL_DEVICE_TEST.md) on CachyOS before treating this as a daily-use audio processor.
 
 ## Project structure
 
