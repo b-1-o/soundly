@@ -19,7 +19,7 @@ Soundly is a native Linux system-wide audio enhancer for PipeWire and WirePlumbe
 - Smooth EQ coefficient and effect-parameter transitions.
 - DSP rate follows the virtual sink's negotiated rate (22.05–192 kHz); output device rate is tracked separately.
 - Persistent preset selection, including migration from the old Balanced/Bass/Cinema names.
-- Persistent user settings.
+- Persistent user settings.\n- System-tray integration with Open, Enable/Disable and Quit actions; closing the window hides it while audio continues.\n- Optional `--background` launch to start hidden in the tray when a StatusNotifier host is available.
 
 The real-time DSP and native PipeWire routing remain original Soundly code. Preset design is inspired by the open-source FXSound for Linux project; attribution and its MIT license are included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -48,7 +48,7 @@ ctest --test-dir build --output-on-failure
 ./build/soundly
 ```
 
-## Audio routing and recovery
+## Desktop integration\n\nSoundly uses Qt's native system tray integration. On Linux, a desktop panel or window manager must provide a D-Bus StatusNotifierItem host (for example, a panel with a tray enabled). Closing the window hides it instead of quitting; use **Quit Soundly** from the tray menu to stop processing and restore the original audio route. Launch with `soundly --background` to start hidden when a tray host is available. If no tray host is detected, the normal close action exits the application.\n\n## Audio routing and recovery
 
 Soundly creates a PipeWire `Audio/Sink` virtual node, routes current application playback streams to it through WirePlumber's per-stream `target.object` metadata, and creates a second native PipeWire output stream connected to the original physical sink. The runtime and configured default-sink metadata are also switched while Soundly is active, so newly created application streams follow the virtual sink.
 
