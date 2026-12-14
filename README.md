@@ -2,7 +2,7 @@
 
 Soundly is a native Linux system-wide audio enhancer for PipeWire and WirePlumber.
 
-## Current implementation
+## Current implementation\n\nThe compact desktop panel uses the dark navy and blue-violet glass palette from the BioHub desktop design.
 
 - Native PipeWire virtual sink implemented with `pw_stream` and `media.class=Audio/Sink`.
 - Processed playback stream targeting the previously selected physical audio device.
