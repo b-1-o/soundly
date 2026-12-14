@@ -46,6 +46,14 @@ private:
         std::string type;
     };
 
+    struct SinkInfo
+    {
+        std::uint32_t id{SPA_ID_INVALID};
+        int priority{0};
+        bool isVirtual{false};
+        std::string description;
+    };
+
     class FloatRingBuffer
     {
     public:
@@ -107,7 +115,7 @@ private:
     spa_hook m_registryListener{};
     spa_hook m_metadataListener{};
 
-    std::map<std::string, std::uint32_t> m_audioSinks;
+    std::map<std::string, SinkInfo> m_audioSinks;
     std::vector<std::uint32_t> m_streamNodeIds;
     std::map<std::uint32_t, TargetMetadata> m_previousTargets;
 
