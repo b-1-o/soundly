@@ -21,6 +21,9 @@ AudioController::AudioController(QObject *parent)
         m_eq[i] = settings.value(key, 0.0).toDouble();
     }
     syncDsp();
+
+    m_statsTimer.setInterval(500);
+    connect(&m_statsTimer, &QTimer::timeout, this, &AudioController::refreshStats);
 }
 
 AudioController::~AudioController()
@@ -32,6 +35,21 @@ QString AudioController::outputDevice() const
 {
     const QString device = m_backend.outputDescription();
     return device.isEmpty() ? QStringLiteral("System default output") : device;
+}
+
+quint32 AudioController::sampleRate() const noexcept
+{
+    return static_cast<quint32>(m_backend.sampleRate());
+}
+
+qulonglong AudioController::underrunFrames() const noexcept
+{
+    return static_cast<qulonglong>(m_backend.underrunFrames());
+}
+
+qulonglong AudioController::overrunFrames() const noexcept
+{
+    return static_cast<qulonglong>(m_backend.overrunFrames());
 }
 
 QVariantList AudioController::eqBands() const
@@ -93,23 +111,38 @@ void AudioController::start()
 {
     if (active())
         return;
+
     QString error;
     if (!m_backend.start(error)) {
         setStatus(error);
         emit activeChanged();
+        emit statsChanged();
         return;
     }
-    setStatus(QStringLiteral("Processing system audio · %1").arg(outputDevice()));
+
+    setStatus(QStringLiteral("Processing system audio · %1 · %2 Hz")
+                  .arg(outputDevice())
+                  .arg(sampleRate()));
+    m_statsTimer.start();
     emit activeChanged();
+    emit statsChanged();
 }
 
 void AudioController::stop()
 {
     if (!active())
         return;
+
+    m_statsTimer.stop();
     m_backend.stop();
-    setStatus(QStringLiteral("Audio processing is off"));
+    setStatus(QStringLiteral("Audio processing is off · Original output restored"));
     emit activeChanged();
+    emit statsChanged();
+}
+
+void AudioController::refreshStats()
+{
+    emit statsChanged();
 }
 
 void AudioController::setEqBand(int index, double gainDb)
