@@ -47,6 +47,12 @@ void PulseAudioBackend::streamStateCallback(pa_stream *, void *userdata)
     pa_threaded_mainloop_signal(self->m_loop, 0);
 }
 
+void PulseAudioBackend::operationStateCallback(pa_operation *, void *userdata)
+{
+    auto *self = static_cast<PulseAudioBackend *>(userdata);
+    pa_threaded_mainloop_signal(self->m_loop, 0);
+}
+
 void PulseAudioBackend::serverInfoCallback(pa_context *, const pa_server_info *info, void *userdata)
 {
     auto *self = static_cast<PulseAudioBackend *>(userdata);
@@ -129,6 +135,21 @@ void PulseAudioBackend::playbackWriteCallback(pa_stream *stream, std::size_t, vo
         pa_stream_cancel_write(stream);
 }
 
+bool PulseAudioBackend::waitForOperation(pa_operation *operation)
+{
+    if (!operation)
+        return false;
+
+    pa_operation_set_state_callback(
+        operation, &PulseAudioBackend::operationStateCallback, this);
+    while (pa_operation_get_state(operation) == PA_OPERATION_RUNNING)
+        pa_threaded_mainloop_wait(m_loop);
+
+    const bool completed = pa_operation_get_state(operation) == PA_OPERATION_DONE;
+    pa_operation_unref(operation);
+    return completed;
+}
+
 bool PulseAudioBackend::waitForContextReady()
 {
     while (pa_context_get_state(m_context) != PA_CONTEXT_READY) {
@@ -159,11 +180,8 @@ bool PulseAudioBackend::querySinkIndex(const char *name, std::uint32_t &index)
         m_context, name, &PulseAudioBackend::sinkInfoCallback, &target);
     if (!operation)
         return false;
-    pa_operation_wait(operation);
-    const bool success = pa_operation_get_state(operation) == PA_OPERATION_DONE &&
-                         index != PA_INVALID_INDEX;
-    pa_operation_unref(operation);
-    return success;
+    const bool completed = waitForOperation(operation);
+    return completed && index != PA_INVALID_INDEX;
 }
 
 bool PulseAudioBackend::setDefaultSink(const char *name)
@@ -171,10 +189,7 @@ bool PulseAudioBackend::setDefaultSink(const char *name)
     pa_operation *operation = pa_context_set_default_sink(m_context, name, nullptr, nullptr);
     if (!operation)
         return false;
-    pa_operation_wait(operation);
-    const bool success = pa_operation_get_state(operation) == PA_OPERATION_DONE;
-    pa_operation_unref(operation);
-    return success;
+    return waitForOperation(operation);
 }
 
 bool PulseAudioBackend::moveSinkInputs(std::uint32_t targetSink, bool onlyFromVirtual)
@@ -187,9 +202,7 @@ bool PulseAudioBackend::moveSinkInputs(std::uint32_t targetSink, bool onlyFromVi
         m_collectVirtualOnly = false;
         return false;
     }
-    pa_operation_wait(listOperation);
-    const bool listed = pa_operation_get_state(listOperation) == PA_OPERATION_DONE;
-    pa_operation_unref(listOperation);
+    const bool listed = waitForOperation(listOperation);
     m_collectVirtualOnly = false;
     if (!listed)
         return false;
@@ -200,8 +213,7 @@ bool PulseAudioBackend::moveSinkInputs(std::uint32_t targetSink, bool onlyFromVi
             m_context, id, destination, nullptr, nullptr);
         if (!moveOperation)
             continue;
-        pa_operation_wait(moveOperation);
-        pa_operation_unref(moveOperation);
+        waitForOperation(moveOperation);
     }
     return true;
 }
@@ -275,8 +287,12 @@ bool PulseAudioBackend::start(QString &errorMessage)
         stop();
         return false;
     }
-    pa_operation_wait(serverOperation);
-    pa_operation_unref(serverOperation);
+    if (!waitForOperation(serverOperation)) {
+        errorMessage = QStringLiteral("The audio server did not return device information.");
+        pa_threaded_mainloop_unlock(m_loop);
+        stop();
+        return false;
+    }
 
     if (m_originalSinkName.empty() || !querySinkIndex(m_originalSinkName.c_str(), m_originalSinkIndex)) {
         errorMessage = QStringLiteral("No active physical audio output was found.");
@@ -296,10 +312,8 @@ bool PulseAudioBackend::start(QString &errorMessage)
         stop();
         return false;
     }
-    pa_operation_wait(moduleOperation);
-    const bool moduleLoaded = pa_operation_get_state(moduleOperation) == PA_OPERATION_DONE &&
+    const bool moduleLoaded = waitForOperation(moduleOperation) &&
                               m_moduleIndex != PA_INVALID_INDEX;
-    pa_operation_unref(moduleOperation);
     if (!moduleLoaded || !querySinkIndex(VirtualSinkName, m_virtualSinkIndex)) {
         errorMessage = QStringLiteral("PipeWire could not create the Soundly virtual sink.");
         pa_threaded_mainloop_unlock(m_loop);
@@ -398,8 +412,7 @@ void PulseAudioBackend::stop()
         if (m_moduleIndex != PA_INVALID_INDEX) {
             pa_operation *unloadOperation = pa_context_unload_module(m_context, m_moduleIndex, nullptr, nullptr);
             if (unloadOperation) {
-                pa_operation_wait(unloadOperation);
-                pa_operation_unref(unloadOperation);
+                waitForOperation(unloadOperation);
             }
         }
         pa_context_disconnect(m_context);
