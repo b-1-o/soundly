@@ -66,7 +66,8 @@ private:
     std::array<std::array<float, ReverbBufferSize>, 4> m_reverbRight{};
     std::array<std::size_t, 4> m_reverbLengthLeft{};
     std::array<std::size_t, 4> m_reverbLengthRight{};
-    std::array<std::size_t, 4> m_reverbPosition{};
+    std::array<std::size_t, 4> m_reverbPositionLeft{};
+    std::array<std::size_t, 4> m_reverbPositionRight{};
     std::array<float, 4> m_reverbDampLeft{};
     std::array<float, 4> m_reverbDampRight{};
 
