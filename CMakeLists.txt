@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(soundly VERSION 0.1.0 LANGUAGES CXX)
+project(soundly VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,7 +9,7 @@ set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick Qml)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
+pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -19,8 +19,8 @@ qt_add_executable(soundly
     src/AudioController.cpp
     src/audio/DspProcessor.h
     src/audio/DspProcessor.cpp
-    src/audio/PulseAudioBackend.h
-    src/audio/PulseAudioBackend.cpp
+    src/audio/PipeWireBackend.h
+    src/audio/PipeWireBackend.cpp
 )
 
 qt_add_qml_module(soundly
@@ -36,7 +36,7 @@ target_include_directories(soundly PRIVATE src)
 target_link_libraries(soundly PRIVATE
     Qt6::Quick
     Qt6::Qml
-    PkgConfig::PULSE
+    PkgConfig::PIPEWIRE
 )
 
 target_compile_options(soundly PRIVATE
