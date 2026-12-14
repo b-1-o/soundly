@@ -15,13 +15,13 @@ Soundly is a native Linux system-wide audio enhancer for PipeWire and WirePlumbe
 - 10-band peaking EQ (±12 dB), a broad low-shelf bass stage with harmonic enhancement, and a high-shelf clarity stage with harmonic excitation.
 - Adjustable stereo width and a four-line stereo feedback-delay network for spatial ambience.
 - RMS-based volume leveling, dynamic gain and a 0.75 ms look-ahead peak limiter.
-- Stronger ready-made Balanced, Enhanced, Music, Spatial, Bass, Gaming and Cinema profiles with output headroom.
+- Ready-made General, Music, Movies, Gaming, Bass Boost, Deep Bass, Podcast, Vocal Boost, Treble Boost, Night Mode, Spatial, Enhanced and Flat profiles with output headroom.
 - Smooth EQ coefficient and effect-parameter transitions.
 - DSP rate follows the virtual sink's negotiated rate (22.05–192 kHz); output device rate is tracked separately.
-- Balanced, Music, Spatial, Bass, Gaming and Cinema presets.
+- Persistent preset selection, including migration from the old Balanced/Bass/Cinema names.
 - Persistent user settings.
 
-The DSP is original Soundly code. It is not a copy of FXSound's implementation.
+The real-time DSP and native PipeWire routing remain original Soundly code. Preset design is inspired by the open-source FXSound for Linux project; attribution and its MIT license are included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Build dependencies
 
@@ -67,7 +67,7 @@ CI does **not** provide a logged-in desktop PipeWire graph or physical DAC. Ther
 - `src/audio/DspProcessor.*` — real-time DSP, sample-rate configuration and look-ahead limiter.
 - `src/audio/PipeWireBackend.*` — native PipeWire virtual sink, output stream, metadata routing and audio counters.
 - `src/AudioController.*` — UI controls, presets and settings persistence.
-- `qml/Main.qml` — desktop interface.
+- `qml/Main.qml` — compact native desktop interface.
 - `tests/dsp_smoke.cpp` — multi-rate DSP safety test.
 
 ## License
