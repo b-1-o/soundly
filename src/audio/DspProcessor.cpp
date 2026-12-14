@@ -10,27 +10,46 @@ constexpr std::array<double, DspProcessor::EqBandCount> Frequencies{
 };
 constexpr double Pi = 3.14159265358979323846;
 constexpr float LimiterCeiling = 0.955F;
+constexpr std::array<double, 4> ReverbDelayLeft{1493.0, 1601.0, 1867.0, 1999.0};
+constexpr std::array<double, 4> ReverbDelayRight{1559.0, 1663.0, 1913.0, 2053.0};
+
+float smoothingCoefficient(double sampleRate, double milliseconds) noexcept
+{
+    const double time = std::max(1.0, sampleRate * milliseconds / 1000.0);
+    return static_cast<float>(1.0 - std::exp(-1.0 / time));
+}
 }
 
 void DspProcessor::Biquad::configurePeaking(double sampleRate, double frequency,
                                              double q, double gainDb) noexcept
 {
-    if (std::abs(gainDb) < 0.001) {
-        b0 = 1.0; b1 = 0.0; b2 = 0.0; a1 = 0.0; a2 = 0.0;
+    if (sampleRate <= 0.0 || frequency <= 0.0 || q <= 0.0 || std::abs(gainDb) < 0.001) {
+        targetB0 = 1.0; targetB1 = 0.0; targetB2 = 0.0;
+        targetA1 = 0.0; targetA2 = 0.0;
         return;
     }
 
+    const double safeFrequency = std::clamp(frequency, 10.0, sampleRate * 0.45);
     const double a = std::pow(10.0, gainDb / 40.0);
-    const double w0 = 2.0 * Pi * frequency / sampleRate;
+    const double w0 = 2.0 * Pi * safeFrequency / sampleRate;
     const double cosine = std::cos(w0);
     const double alpha = std::sin(w0) / (2.0 * q);
     const double a0 = 1.0 + alpha / a;
 
-    b0 = (1.0 + alpha * a) / a0;
-    b1 = (-2.0 * cosine) / a0;
-    b2 = (1.0 - alpha * a) / a0;
-    a1 = (-2.0 * cosine) / a0;
-    a2 = (1.0 - alpha / a) / a0;
+    targetB0 = (1.0 + alpha * a) / a0;
+    targetB1 = (-2.0 * cosine) / a0;
+    targetB2 = (1.0 - alpha * a) / a0;
+    targetA1 = (-2.0 * cosine) / a0;
+    targetA2 = (1.0 - alpha / a) / a0;
+}
+
+void DspProcessor::Biquad::smooth(double coefficient) noexcept
+{
+    b0 += (targetB0 - b0) * coefficient;
+    b1 += (targetB1 - b1) * coefficient;
+    b2 += (targetB2 - b2) * coefficient;
+    a1 += (targetA1 - a1) * coefficient;
+    a2 += (targetA2 - a2) * coefficient;
 }
 
 float DspProcessor::Biquad::processLeft(float input) noexcept
@@ -54,7 +73,18 @@ DspProcessor::DspProcessor()
     m_lastEqGain.fill(999.0F);
     for (auto &gain : m_eqGain)
         gain.store(0.0F, std::memory_order_relaxed);
-    m_bassFilter.configurePeaking(SampleRate, 90.0, 2.5, 0.0);
+    configureForSampleRate(48000);
+}
+
+void DspProcessor::setSampleRate(std::uint32_t sampleRate) noexcept
+{
+    if (sampleRate >= 22050 && sampleRate <= 192000)
+        m_sampleRate.store(sampleRate, std::memory_order_relaxed);
+}
+
+std::uint32_t DspProcessor::sampleRate() const noexcept
+{
+    return m_sampleRate.load(std::memory_order_relaxed);
 }
 
 void DspProcessor::setEqBand(std::size_t index, float gainDb) noexcept
@@ -98,96 +128,232 @@ void DspProcessor::setDynamicBoost(float amount) noexcept
     m_dynamicBoost.store(std::clamp(amount, 0.0F, 10.0F), std::memory_order_relaxed);
 }
 
+void DspProcessor::configureForSampleRate(std::uint32_t sampleRate) noexcept
+{
+    if (sampleRate == m_configuredSampleRate)
+        return;
+
+    const double rate = static_cast<double>(sampleRate);
+    for (std::size_t band = 0; band < EqBandCount; ++band) {
+        const float gain = m_eqGain[band].load(std::memory_order_relaxed);
+        m_eq[band].configurePeaking(rate, Frequencies[band], 1.6, gain);
+        m_lastEqGain[band] = gain;
+    }
+
+    m_bassFilter.configurePeaking(rate, 90.0, 2.5,
+        static_cast<double>(m_bass.load(std::memory_order_relaxed)) * 0.8);
+
+    for (std::size_t i = 0; i < 4; ++i) {
+        const auto leftLength = static_cast<std::size_t>(
+            std::llround(ReverbDelayLeft[i] * rate / 48000.0));
+        const auto rightLength = static_cast<std::size_t>(
+            std::llround(ReverbDelayRight[i] * rate / 48000.0));
+        m_reverbLengthLeft[i] = std::clamp<std::size_t>(leftLength, 1, ReverbBufferSize - 1);
+        m_reverbLengthRight[i] = std::clamp<std::size_t>(rightLength, 1, ReverbBufferSize - 1);
+        m_reverbPosition[i] %= std::min(m_reverbLengthLeft[i], m_reverbLengthRight[i]);
+    }
+
+    m_limiterDelayLength = std::clamp<std::size_t>(
+        static_cast<std::size_t>(std::llround(rate * 0.00075)),
+        1, MaxLimiterDelay - 1);
+    m_limiterPosition %= m_limiterDelayLength;
+    m_configuredSampleRate = sampleRate;
+}
+
 void DspProcessor::process(float *samples, std::size_t frames) noexcept
 {
     if (samples == nullptr || frames == 0)
         return;
 
+    const std::uint32_t currentRate = m_sampleRate.load(std::memory_order_relaxed);
+    configureForSampleRate(currentRate);
+    const double rate = static_cast<double>(currentRate);
+
     double squareSum = 0.0;
     for (std::size_t i = 0; i < frames * 2U; ++i)
         squareSum += static_cast<double>(samples[i]) * samples[i];
-    const float inputRms = static_cast<float>(std::sqrt(squareSum / static_cast<double>(frames * 2U)));
+    const float inputRms = static_cast<float>(
+        std::sqrt(squareSum / static_cast<double>(frames * 2U)));
 
-    const float leveling = m_leveling.load(std::memory_order_relaxed) / 10.0F;
-    if (leveling > 0.001F && inputRms > 0.00001F) {
-        const float maximumGain = 1.0F + leveling * 1.2F;
-        const float desiredGain = std::clamp(0.115F / inputRms, 0.65F, maximumGain);
-        const float smoothing = desiredGain < m_levelingGain ? 0.32F : 0.025F;
-        m_levelingGain += (desiredGain - m_levelingGain) * smoothing;
-    } else {
-        m_levelingGain += (1.0F - m_levelingGain) * 0.04F;
+    const float levelingAmount = m_leveling.load(std::memory_order_relaxed) / 10.0F;
+    float levelingTarget = 1.0F;
+    if (levelingAmount > 0.001F && inputRms > 0.00001F) {
+        const float maxGain = 1.0F + levelingAmount * 3.0F;
+        levelingTarget = std::clamp(0.125F / inputRms, 0.65F, maxGain);
     }
+    const double levelingTime = levelingTarget < m_levelingGain ? 25.0 : 300.0;
+    const float levelingAlpha = static_cast<float>(
+        1.0 - std::exp(-static_cast<double>(frames) / (rate * levelingTime / 1000.0)));
+    m_levelingGain += (levelingTarget - m_levelingGain) * levelingAlpha;
 
     for (std::size_t band = 0; band < EqBandCount; ++band) {
         const float gain = m_eqGain[band].load(std::memory_order_relaxed);
         if (std::abs(gain - m_lastEqGain[band]) > 0.01F) {
-            m_eq[band].configurePeaking(SampleRate, Frequencies[band], 1.6, gain);
+            m_eq[band].configurePeaking(rate, Frequencies[band], 1.6, gain);
             m_lastEqGain[band] = gain;
         }
     }
 
     const float bassAmount = m_bass.load(std::memory_order_relaxed);
-    m_bassFilter.configurePeaking(SampleRate, 90.0, 2.5, static_cast<double>(bassAmount) * 0.8);
+    m_bassFilter.configurePeaking(rate, 90.0, 2.5,
+        static_cast<double>(bassAmount) * 0.8);
 
-    const float clarity = m_clarity.load(std::memory_order_relaxed) / 10.0F;
-    const float ambience = m_ambience.load(std::memory_order_relaxed) / 10.0F;
-    const float width = 1.0F + (m_width.load(std::memory_order_relaxed) / 10.0F) * 0.55F;
-    const float master = std::pow(10.0F, m_masterGainDb.load(std::memory_order_relaxed) / 20.0F);
-    const float dynamicBoost = std::pow(10.0F,
-        (m_dynamicBoost.load(std::memory_order_relaxed) * 0.4F) / 20.0F);
-    const float outputGain = master * dynamicBoost * m_levelingGain;
-    const float wet = ambience * 0.16F;
-    constexpr float trebleSmoothing = 0.16F;
-    constexpr float limiterRelease = 0.0025F;
+    const float clarityTarget = m_clarity.load(std::memory_order_relaxed) / 10.0F;
+    const float ambienceTarget = m_ambience.load(std::memory_order_relaxed) / 10.0F;
+    const float widthTarget = 1.0F + (m_width.load(std::memory_order_relaxed) / 10.0F) * 0.55F;
+    const float dynamicGain = std::pow(10.0F,
+        (m_dynamicBoost.load(std::memory_order_relaxed) * 0.5F) / 20.0F);
+    const float masterGain = std::pow(10.0F,
+        m_masterGainDb.load(std::memory_order_relaxed) / 20.0F);
+    const float outputGainTarget = masterGain * dynamicGain * m_levelingGain;
+
+    const float parameterAlpha = smoothingCoefficient(rate, 12.0);
+    const float coefficientAlpha = smoothingCoefficient(rate, 18.0);
+    const float claritySmoothing = smoothingCoefficient(rate, 8.0);
+    const float ambienceSmoothing = smoothingCoefficient(rate, 30.0);
+    const float widthSmoothing = smoothingCoefficient(rate, 20.0);
+    const float outputSmoothing = smoothingCoefficient(rate, 20.0);
+    const float trebleSmoothing = smoothingCoefficient(rate, 0.7);
+    constexpr float reverbFeedback = 0.72F;
+    constexpr float reverbDamping = 0.22F;
+    constexpr float limiterReleaseMs = 90.0F;
+
+    (void)parameterAlpha;
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
-        float left = samples[frame * 2];
-        float right = samples[frame * 2 + 1];
+        float left = samples[frame * 2U];
+        float right = samples[frame * 2U + 1U];
 
         for (auto &filter : m_eq) {
+            filter.smooth(coefficientAlpha);
             left = filter.processLeft(left);
             right = filter.processRight(right);
         }
 
+        m_bassFilter.smooth(coefficientAlpha);
         left = m_bassFilter.processLeft(left);
         right = m_bassFilter.processRight(right);
 
-        if (clarity > 0.001F) {
+        m_claritySmoothed += (clarityTarget - m_claritySmoothed) * claritySmoothing;
+        if (m_claritySmoothed > 0.001F) {
             m_trebleLowLeft += trebleSmoothing * (left - m_trebleLowLeft);
             m_trebleLowRight += trebleSmoothing * (right - m_trebleLowRight);
             const float highLeft = left - m_trebleLowLeft;
             const float highRight = right - m_trebleLowRight;
-            const float drive = 1.0F + clarity * 2.4F;
-            left += (std::tanh(highLeft * drive) - highLeft) * clarity * 0.18F;
-            right += (std::tanh(highRight * drive) - highRight) * clarity * 0.18F;
+            const float drive = 1.0F + m_claritySmoothed * 2.4F;
+            left += (std::tanh(highLeft * drive) - highLeft) * m_claritySmoothed * 0.18F;
+            right += (std::tanh(highRight * drive) - highRight) * m_claritySmoothed * 0.18F;
         }
 
-        const std::size_t readLeft = (m_delayPosition + DelaySize - 5600) % DelaySize;
-        const std::size_t readRight = (m_delayPosition + DelaySize - 6900) % DelaySize;
-        const float delayedLeft = m_delayLeft[readLeft];
-        const float delayedRight = m_delayRight[readRight];
-        m_delayLeft[m_delayPosition] = left + delayedRight * 0.22F;
-        m_delayRight[m_delayPosition] = right + delayedLeft * 0.22F;
-        m_delayPosition = (m_delayPosition + 1) % DelaySize;
-        left = left * (1.0F - wet * 0.35F) + delayedLeft * wet;
-        right = right * (1.0F - wet * 0.35F) + delayedRight * wet;
+        // Four-line stereo feedback-delay network: decorrelated delays and a
+        // Hadamard feedback matrix produce a dense, diffuse plate-style tail.
+        m_ambienceSmoothed += (ambienceTarget - m_ambienceSmoothed) * ambienceSmoothing;
+        float wetLeft = 0.0F;
+        float wetRight = 0.0F;
+        if (m_ambienceSmoothed > 0.0005F) {
+            std::array<float, 4> tapsLeft{};
+            std::array<float, 4> tapsRight{};
+            for (std::size_t line = 0; line < 4; ++line) {
+                const std::size_t readLeft =
+                    (m_reverbPosition[line] + m_reverbLengthLeft[line] - 1U) %
+                    m_reverbLengthLeft[line];
+                const std::size_t readRight =
+                    (m_reverbPosition[line] + m_reverbLengthRight[line] - 1U) %
+                    m_reverbLengthRight[line];
+                tapsLeft[line] = m_reverbDampLeft[line] =
+                    m_reverbDampLeft[line] +
+                    reverbDamping * (m_reverbLeft[line][readLeft] - m_reverbDampLeft[line]);
+                tapsRight[line] = m_reverbDampRight[line] =
+                    m_reverbDampRight[line] +
+                    reverbDamping * (m_reverbRight[line][readRight] - m_reverbDampRight[line]);
+            }
 
+            const float sumLeft = tapsLeft[0] + tapsLeft[1] + tapsLeft[2] + tapsLeft[3];
+            const float sumRight = tapsRight[0] + tapsRight[1] + tapsRight[2] + tapsRight[3];
+            const std::array<float, 4> matrixLeft{
+                (sumLeft) * 0.5F, (tapsLeft[0] - tapsLeft[1] + tapsLeft[2] - tapsLeft[3]) * 0.5F,
+                (tapsLeft[0] + tapsLeft[1] - tapsLeft[2] - tapsLeft[3]) * 0.5F,
+                (tapsLeft[0] - tapsLeft[1] - tapsLeft[2] + tapsLeft[3]) * 0.5F
+            };
+            const std::array<float, 4> matrixRight{
+                (sumRight) * 0.5F, (tapsRight[0] - tapsRight[1] + tapsRight[2] - tapsRight[3]) * 0.5F,
+                (tapsRight[0] + tapsRight[1] - tapsRight[2] - tapsRight[3]) * 0.5F,
+                (tapsRight[0] - tapsRight[1] - tapsRight[2] + tapsRight[3]) * 0.5F
+            };
+
+            const float crossLeft = left + 0.12F * right;
+            const float crossRight = right + 0.12F * left;
+            for (std::size_t line = 0; line < 4; ++line) {
+                m_reverbLeft[line][m_reverbPosition[line]] =
+                    crossLeft * 0.25F + reverbFeedback * matrixLeft[line];
+                m_reverbRight[line][m_reverbPosition[line]] =
+                    crossRight * 0.25F + reverbFeedback * matrixRight[line];
+            }
+            for (std::size_t line = 0; line < 4; ++line) {
+                m_reverbPosition[line] =
+                    (m_reverbPosition[line] + 1U) %
+                    std::min(m_reverbLengthLeft[line], m_reverbLengthRight[line]);
+            }
+
+            wetLeft = sumLeft * 0.25F;
+            wetRight = sumRight * 0.25F;
+        } else {
+            for (std::size_t line = 0; line < 4; ++line) {
+                m_reverbLeft[line][m_reverbPosition[line]] = 0.0F;
+                m_reverbRight[line][m_reverbPosition[line]] = 0.0F;
+                m_reverbPosition[line] =
+                    (m_reverbPosition[line] + 1U) %
+                    std::min(m_reverbLengthLeft[line], m_reverbLengthRight[line]);
+            }
+        }
+
+        const float wet = m_ambienceSmoothed * 0.28F;
+        left = left * (1.0F - wet * 0.45F) + wetLeft * wet;
+        right = right * (1.0F - wet * 0.45F) + wetRight * wet;
+
+        m_widthSmoothed += (widthTarget - m_widthSmoothed) * widthSmoothing;
         const float mid = (left + right) * 0.5F;
-        const float side = (left - right) * 0.5F * width;
+        const float side = (left - right) * 0.5F * m_widthSmoothed;
         left = mid + side;
         right = mid - side;
 
-        left *= outputGain;
-        right *= outputGain;
+        m_outputGainSmoothed += (outputGainTarget - m_outputGainSmoothed) * outputSmoothing;
+        left *= m_outputGainSmoothed;
+        right *= m_outputGainSmoothed;
 
-        const float peak = std::max(std::abs(left), std::abs(right));
-        const float wantedGain = peak > LimiterCeiling ? LimiterCeiling / peak : 1.0F;
-        if (wantedGain < m_limiterGain)
+        // 0.75 ms look-ahead: the pending frame is limited using the peak in
+        // the pending window plus the current future sample.
+        if (m_limiterCount < m_limiterDelayLength) {
+            m_limiterDelayLeft[m_limiterPosition] = left;
+            m_limiterDelayRight[m_limiterPosition] = right;
+            ++m_limiterCount;
+            samples[frame * 2U] = 0.0F;
+            samples[frame * 2U + 1U] = 0.0F;
+            continue;
+        }
+
+        float futurePeak = std::max(std::abs(left), std::abs(right));
+        for (std::size_t i = 0; i < m_limiterDelayLength; ++i) {
+            futurePeak = std::max(futurePeak, std::abs(m_limiterDelayLeft[i]));
+            futurePeak = std::max(futurePeak, std::abs(m_limiterDelayRight[i]));
+        }
+
+        const float wantedGain = futurePeak > LimiterCeiling
+            ? LimiterCeiling / futurePeak : 1.0F;
+        if (wantedGain < m_limiterGain) {
             m_limiterGain = wantedGain;
-        else
-            m_limiterGain += (1.0F - m_limiterGain) * limiterRelease;
+        } else {
+            const float release = smoothingCoefficient(rate, limiterReleaseMs);
+            m_limiterGain += (1.0F - m_limiterGain) * release;
+        }
 
-        samples[frame * 2] = std::clamp(left * m_limiterGain, -0.999F, 0.999F);
-        samples[frame * 2 + 1] = std::clamp(right * m_limiterGain, -0.999F, 0.999F);
+        const float outputLeft = m_limiterDelayLeft[m_limiterPosition] * m_limiterGain;
+        const float outputRight = m_limiterDelayRight[m_limiterPosition] * m_limiterGain;
+        m_limiterDelayLeft[m_limiterPosition] = left;
+        m_limiterDelayRight[m_limiterPosition] = right;
+        m_limiterPosition = (m_limiterPosition + 1U) % m_limiterDelayLength;
+
+        samples[frame * 2U] = std::clamp(outputLeft, -0.999F, 0.999F);
+        samples[frame * 2U + 1U] = std::clamp(outputRight, -0.999F, 0.999F);
     }
 }
