@@ -55,4 +55,9 @@ if(BUILD_TESTING)
     )
     target_include_directories(soundly-dsp-smoke PRIVATE src/audio)
     add_test(NAME dsp-smoke COMMAND soundly-dsp-smoke)
+
+    add_test(NAME qml-smoke COMMAND soundly --smoke-test)
+    set_tests_properties(qml-smoke PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
 endif()
