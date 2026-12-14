@@ -20,31 +20,31 @@ constexpr const char *JsonMetadataType = "Spa:String:JSON";
 constexpr const char *IdMetadataType = "Spa:Id";
 
 const pw_core_events CoreEvents{
-    PW_VERSION_CORE_EVENTS,
+    .version = PW_VERSION_CORE_EVENTS,
     .done = &PipeWireBackend::coreDoneCallback,
     .error = &PipeWireBackend::coreErrorCallback
 };
 
 const pw_registry_events RegistryEvents{
-    PW_VERSION_REGISTRY_EVENTS,
+    .version = PW_VERSION_REGISTRY_EVENTS,
     .global = &PipeWireBackend::registryGlobalCallback,
     .global_remove = &PipeWireBackend::registryRemoveCallback
 };
 
 const pw_metadata_events MetadataEvents{
-    PW_VERSION_METADATA_EVENTS,
+    .version = PW_VERSION_METADATA_EVENTS,
     .property = &PipeWireBackend::metadataPropertyCallback
 };
 
 const pw_stream_events SinkStreamEvents{
-    PW_VERSION_STREAM_EVENTS,
+    .version = PW_VERSION_STREAM_EVENTS,
     .state_changed = &PipeWireBackend::sinkStateCallback,
     .param_changed = &PipeWireBackend::sinkParamCallback,
     .process = &PipeWireBackend::sinkProcessCallback
 };
 
 const pw_stream_events OutputStreamEvents{
-    PW_VERSION_STREAM_EVENTS,
+    .version = PW_VERSION_STREAM_EVENTS,
     .state_changed = &PipeWireBackend::outputStateCallback,
     .param_changed = &PipeWireBackend::outputParamCallback,
     .process = &PipeWireBackend::outputProcessCallback
@@ -231,8 +231,8 @@ void PipeWireBackend::sinkParamCallback(void *userdata, std::uint32_t id, const 
     if (parameter == nullptr || id != SPA_PARAM_Format)
         return;
 
-    spa_media_type mediaType{};
-    spa_media_subtype mediaSubtype{};
+    std::uint32_t mediaType{};
+    std::uint32_t mediaSubtype{};
     spa_audio_info_raw audioInfo{};
     if (spa_format_parse(parameter, &mediaType, &mediaSubtype) < 0 ||
         mediaType != SPA_MEDIA_TYPE_audio || mediaSubtype != SPA_MEDIA_SUBTYPE_raw ||
