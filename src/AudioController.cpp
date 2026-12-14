@@ -42,6 +42,11 @@ quint32 AudioController::sampleRate() const noexcept
     return static_cast<quint32>(m_backend.sampleRate());
 }
 
+quint32 AudioController::outputSampleRate() const noexcept
+{
+    return static_cast<quint32>(m_backend.outputSampleRate());
+}
+
 qulonglong AudioController::underrunFrames() const noexcept
 {
     return static_cast<qulonglong>(m_backend.underrunFrames());
@@ -50,6 +55,11 @@ qulonglong AudioController::underrunFrames() const noexcept
 qulonglong AudioController::overrunFrames() const noexcept
 {
     return static_cast<qulonglong>(m_backend.overrunFrames());
+}
+
+qulonglong AudioController::bufferStarvationEvents() const noexcept
+{
+    return static_cast<qulonglong>(m_backend.bufferStarvationEvents());
 }
 
 QVariantList AudioController::eqBands() const
