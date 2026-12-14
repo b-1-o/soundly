@@ -41,16 +41,25 @@ Make sure PipeWire and a session manager such as WirePlumber are running:
 systemctl --user status pipewire wireplumber
 ```
 
-## Build
+## Install as a desktop application
+
+On CachyOS/Arch, install the build dependencies once:
 
 ```bash
-git clone https://github.com/b-1-o/soundly.git
-cd soundly
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/soundly
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative pipewire
 ```
+
+Then, from the cloned repository, run the user installer:
+
+```bash
+bash scripts/install-user.sh
+```
+
+This builds and tests Soundly, installs the executable to `~/.local/bin`, installs its icon, and registers a desktop entry at `~/.local/share/applications/soundly.desktop`. The generated desktop entry contains an absolute executable path and `Terminal=false`.
+
+After installation, open Noctalia Launcher with **Super+Space**, type **Soundly**, and launch it like any other desktop application. No terminal is needed. The launcher scans standard XDG application directories, including `~/.local/share/applications`.
+
+To update Soundly later, pull the latest repository changes and run the same installer again.
 
 ## Desktop integration
 
