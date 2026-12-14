@@ -28,6 +28,8 @@ qt_add_qml_module(soundly
     VERSION 1.0
     QML_FILES
         qml/Main.qml
+    RESOURCES
+        data/soundly.svg
 )
 
 target_include_directories(soundly PRIVATE src)
