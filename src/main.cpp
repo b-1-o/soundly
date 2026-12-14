@@ -22,5 +22,10 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return 1;
 
+    // CI can instantiate the real QML scene offscreen and verify that every
+    // component/property loads, without opening the GUI event loop.
+    if (app.arguments().contains(QStringLiteral("--smoke-test")))
+        return 0;
+
     return app.exec();
 }
