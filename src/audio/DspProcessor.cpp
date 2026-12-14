@@ -43,6 +43,56 @@ void DspProcessor::Biquad::configurePeaking(double sampleRate, double frequency,
     targetA2 = (1.0 - alpha / a) / a0;
 }
 
+void DspProcessor::Biquad::configureLowShelf(double sampleRate, double frequency,
+                                              double gainDb) noexcept
+{
+    if (sampleRate <= 0.0 || frequency <= 0.0 || std::abs(gainDb) < 0.001) {
+        targetB0 = 1.0; targetB1 = 0.0; targetB2 = 0.0;
+        targetA1 = 0.0; targetA2 = 0.0;
+        return;
+    }
+
+    const double safeFrequency = std::clamp(frequency, 10.0, sampleRate * 0.45);
+    const double a = std::pow(10.0, gainDb / 40.0);
+    const double w0 = 2.0 * Pi * safeFrequency / sampleRate;
+    const double cosine = std::cos(w0);
+    const double sine = std::sin(w0);
+    const double alpha = sine / std::sqrt(2.0);
+    const double beta = 2.0 * std::sqrt(a) * alpha;
+    const double a0 = (a + 1.0) + (a - 1.0) * cosine + beta;
+
+    targetB0 = a * ((a + 1.0) - (a - 1.0) * cosine + beta) / a0;
+    targetB1 = 2.0 * a * ((a - 1.0) - (a + 1.0) * cosine) / a0;
+    targetB2 = a * ((a + 1.0) - (a - 1.0) * cosine - beta) / a0;
+    targetA1 = -2.0 * ((a - 1.0) + (a + 1.0) * cosine) / a0;
+    targetA2 = ((a + 1.0) + (a - 1.0) * cosine - beta) / a0;
+}
+
+void DspProcessor::Biquad::configureHighShelf(double sampleRate, double frequency,
+                                               double gainDb) noexcept
+{
+    if (sampleRate <= 0.0 || frequency <= 0.0 || std::abs(gainDb) < 0.001) {
+        targetB0 = 1.0; targetB1 = 0.0; targetB2 = 0.0;
+        targetA1 = 0.0; targetA2 = 0.0;
+        return;
+    }
+
+    const double safeFrequency = std::clamp(frequency, 10.0, sampleRate * 0.45);
+    const double a = std::pow(10.0, gainDb / 40.0);
+    const double w0 = 2.0 * Pi * safeFrequency / sampleRate;
+    const double cosine = std::cos(w0);
+    const double sine = std::sin(w0);
+    const double alpha = sine / std::sqrt(2.0);
+    const double beta = 2.0 * std::sqrt(a) * alpha;
+    const double a0 = (a + 1.0) - (a - 1.0) * cosine + beta;
+
+    targetB0 = a * ((a + 1.0) + (a - 1.0) * cosine + beta) / a0;
+    targetB1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * cosine) / a0;
+    targetB2 = a * ((a + 1.0) + (a - 1.0) * cosine - beta) / a0;
+    targetA1 = 2.0 * ((a - 1.0) - (a + 1.0) * cosine) / a0;
+    targetA2 = ((a + 1.0) - (a - 1.0) * cosine - beta) / a0;
+}
+
 void DspProcessor::Biquad::smooth(double coefficient) noexcept
 {
     b0 += (targetB0 - b0) * coefficient;
@@ -153,9 +203,12 @@ void DspProcessor::configureForSampleRate(std::uint32_t sampleRate) noexcept
         m_limiterGain = 1.0F;
         m_trebleLowLeft = 0.0F;
         m_trebleLowRight = 0.0F;
+        m_bassLowLeft = 0.0F;
+        m_bassLowRight = 0.0F;
         for (auto &filter : m_eq)
             filter = Biquad{};
         m_bassFilter = Biquad{};
+        m_clarityFilter = Biquad{};
     }
 
     const double rate = static_cast<double>(sampleRate);
@@ -165,8 +218,10 @@ void DspProcessor::configureForSampleRate(std::uint32_t sampleRate) noexcept
         m_lastEqGain[band] = gain;
     }
 
-    m_bassFilter.configurePeaking(rate, 90.0, 2.5,
-        static_cast<double>(m_bass.load(std::memory_order_relaxed)) * 0.8);
+    m_bassFilter.configureLowShelf(rate, 105.0,
+        static_cast<double>(m_bass.load(std::memory_order_relaxed)) * 0.9);
+    m_clarityFilter.configureHighShelf(rate, 3600.0,
+        static_cast<double>(m_clarity.load(std::memory_order_relaxed)) * 0.55);
 
     for (std::size_t i = 0; i < 4; ++i) {
         const auto leftLength = static_cast<std::size_t>(
@@ -222,14 +277,17 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
     }
 
     const float bassAmount = m_bass.load(std::memory_order_relaxed);
-    m_bassFilter.configurePeaking(rate, 90.0, 2.5,
-        static_cast<double>(bassAmount) * 0.8);
-
-    const float clarityTarget = m_clarity.load(std::memory_order_relaxed) / 10.0F;
+    const float bassNormalized = bassAmount / 10.0F;
+    m_bassFilter.configureLowShelf(rate, 105.0,
+        static_cast<double>(bassAmount) * 0.9);
+    const float clarityAmount = m_clarity.load(std::memory_order_relaxed);
+    m_clarityFilter.configureHighShelf(rate, 3600.0,
+        static_cast<double>(clarityAmount) * 0.55);
+    const float clarityTarget = clarityAmount / 10.0F;
     const float ambienceTarget = m_ambience.load(std::memory_order_relaxed) / 10.0F;
-    const float widthTarget = 1.0F + (m_width.load(std::memory_order_relaxed) / 10.0F) * 0.55F;
+    const float widthTarget = 1.0F + (m_width.load(std::memory_order_relaxed) / 10.0F) * 0.8F;
     const float dynamicGain = std::pow(10.0F,
-        (m_dynamicBoost.load(std::memory_order_relaxed) * 0.5F) / 20.0F);
+        (m_dynamicBoost.load(std::memory_order_relaxed) * 0.6F) / 20.0F);
     const float masterGain = std::pow(10.0F,
         m_masterGainDb.load(std::memory_order_relaxed) / 20.0F);
     const float outputGainTarget = masterGain * dynamicGain * m_levelingGain;
@@ -240,6 +298,8 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
     const float widthSmoothing = smoothingCoefficient(rate, 20.0);
     const float outputSmoothing = smoothingCoefficient(rate, 20.0);
     const float trebleSmoothing = smoothingCoefficient(rate, 0.7);
+    const float bassHarmonicsAlpha = static_cast<float>(
+        1.0 - std::exp(-2.0 * Pi * 135.0 / rate));
     constexpr float reverbFeedback = 0.72F;
     constexpr float reverbDamping = 0.22F;
     constexpr float limiterReleaseMs = 90.0F;
@@ -258,6 +318,24 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
         left = m_bassFilter.processLeft(left);
         right = m_bassFilter.processRight(right);
 
+        // Add a restrained second/third-harmonic layer to bass fundamentals.
+        // This helps bass remain perceptible on playback chains with weak low-end response.
+        if (bassNormalized > 0.001F) {
+            m_bassLowLeft += bassHarmonicsAlpha * (left - m_bassLowLeft);
+            m_bassLowRight += bassHarmonicsAlpha * (right - m_bassLowRight);
+            const float bassDrive = 1.0F + bassNormalized * 2.2F;
+            const float bassHarmonicMix = bassNormalized * 0.10F;
+            left += (std::tanh(m_bassLowLeft * bassDrive) - m_bassLowLeft) * bassHarmonicMix;
+            right += (std::tanh(m_bassLowRight * bassDrive) - m_bassLowRight) * bassHarmonicMix;
+        } else {
+            m_bassLowLeft += bassHarmonicsAlpha * (left - m_bassLowLeft);
+            m_bassLowRight += bassHarmonicsAlpha * (right - m_bassLowRight);
+        }
+
+        m_clarityFilter.smooth(coefficientAlpha);
+        left = m_clarityFilter.processLeft(left);
+        right = m_clarityFilter.processRight(right);
+
         m_claritySmoothed += (clarityTarget - m_claritySmoothed) * claritySmoothing;
         if (m_claritySmoothed > 0.001F) {
             m_trebleLowLeft += trebleSmoothing * (left - m_trebleLowLeft);
@@ -265,8 +343,8 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
             const float highLeft = left - m_trebleLowLeft;
             const float highRight = right - m_trebleLowRight;
             const float drive = 1.0F + m_claritySmoothed * 2.4F;
-            left += (std::tanh(highLeft * drive) - highLeft) * m_claritySmoothed * 0.18F;
-            right += (std::tanh(highRight * drive) - highRight) * m_claritySmoothed * 0.18F;
+            left += (std::tanh(highLeft * drive) - highLeft) * m_claritySmoothed * 0.22F;
+            right += (std::tanh(highRight * drive) - highRight) * m_claritySmoothed * 0.22F;
         }
 
         // Four-line stereo feedback-delay network: decorrelated delays and a
@@ -327,9 +405,9 @@ void DspProcessor::process(float *samples, std::size_t frames) noexcept
             }
         }
 
-        const float wet = m_ambienceSmoothed * 0.28F;
-        left = left * (1.0F - wet * 0.45F) + wetLeft * wet;
-        right = right * (1.0F - wet * 0.45F) + wetRight * wet;
+        const float wet = m_ambienceSmoothed * 0.42F;
+        left = left * (1.0F - wet * 0.30F) + wetLeft * wet;
+        right = right * (1.0F - wet * 0.30F) + wetRight * wet;
 
         m_widthSmoothed += (widthTarget - m_widthSmoothed) * widthSmoothing;
         const float mid = (left + right) * 0.5F;
