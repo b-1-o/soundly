@@ -62,6 +62,7 @@ signals:
 
 private:
     void syncDsp();
+    void saveSettings() const;
     void setStatus(const QString &status);
 
     DspProcessor m_processor;
