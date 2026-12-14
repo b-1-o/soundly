@@ -9,6 +9,6 @@ TryExec=@CMAKE_INSTALL_FULL_BINDIR@/soundly
 Icon=@SOUNDLY_ICON_FILE@
 Terminal=false
 StartupNotify=true
-StartupWMClass=Soundly
+StartupWMClass=soundly
 Categories=AudioVideo;Audio;
 Keywords=audio;sound;equalizer;enhancer;pipewire;
