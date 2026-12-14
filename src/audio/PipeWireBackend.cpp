@@ -168,7 +168,7 @@ void PipeWireBackend::registryRemoveCallback(void *userdata, std::uint32_t id)
     auto *self = static_cast<PipeWireBackend *>(userdata);
 
     for (auto it = self->m_audioSinks.begin(); it != self->m_audioSinks.end();) {
-        if (it->second == id)
+        if (it->second.id == id)
             it = self->m_audioSinks.erase(it);
         else
             ++it;
@@ -327,12 +327,10 @@ bool PipeWireBackend::resolveOriginalOutput(QString &errorMessage)
     m_originalConfiguredSinkValue = m_currentConfiguredSinkValue;
 
     m_originalSinkName = jsonSinkName(defaultValue);
-    if (m_originalSinkName.empty()) {
-        errorMessage = QStringLiteral("PipeWire did not report a default audio output in WirePlumber metadata.");
-        return false;
-    }
 
-    auto sink = m_audioSinks.find(m_originalSinkName);
+    auto sink = m_originalSinkName.empty()
+        ? m_audioSinks.end()
+        : m_audioSinks.find(m_originalSinkName);
     if (sink == m_audioSinks.end() || sink->second.isVirtual) {
         // A previous Soundly process may have crashed after changing the
         // default metadata. In that case the remembered virtual node no
