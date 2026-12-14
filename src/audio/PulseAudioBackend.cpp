@@ -14,7 +14,7 @@ PulseAudioBackend::~PulseAudioBackend()
 
 void PulseAudioBackend::FloatRingBuffer::push(const float *data, std::size_t count) noexcept
 {
-    auto write = m_write.load(std::memory_order_relaxed);
+    const auto write = m_write.load(std::memory_order_relaxed);
     const auto read = m_read.load(std::memory_order_acquire);
     const std::size_t available = RingCapacity - static_cast<std::size_t>(write - read);
     const std::size_t accepted = std::min(count, available);
@@ -79,14 +79,23 @@ void PulseAudioBackend::sinkInputListCallback(pa_context *, const pa_sink_input_
     if (eol != 0 || !info || self->m_virtualSinkIndex == PA_INVALID_INDEX)
         return;
 
-    const bool shouldMove = self->m_collectVirtualOnly
-        ? info->sink == self->m_virtualSinkIndex
-        : info->sink != self->m_virtualSinkIndex;
-    if (shouldMove) {
-        const std::uint32_t originalRoute = self->m_collectVirtualOnly
-            ? self->m_originalSinkIndex : info->sink;
-        self->m_sinkInputRoutes.emplace_back(info->index, originalRoute);
+    if (!self->m_collectVirtualOnly) {
+        if (info->sink != self->m_virtualSinkIndex) {
+            self->m_sinkInputRoutes.emplace_back(info->index, info->sink);
+            self->m_selectedSinkInputs.emplace_back(info->index, info->sink);
+        }
+        return;
     }
+
+    if (info->sink != self->m_virtualSinkIndex)
+        return;
+
+    const auto previous = std::find_if(
+        self->m_sinkInputRoutes.begin(), self->m_sinkInputRoutes.end(),
+        [info](const auto &route) { return route.first == info->index; });
+    const std::uint32_t destination = previous != self->m_sinkInputRoutes.end()
+        ? previous->second : self->m_originalSinkIndex;
+    self->m_selectedSinkInputs.emplace_back(info->index, destination);
 }
 
 void PulseAudioBackend::recordReadCallback(pa_stream *stream, std::size_t, void *userdata)
@@ -170,12 +179,14 @@ bool PulseAudioBackend::setDefaultSink(const char *name)
 
 bool PulseAudioBackend::moveSinkInputs(std::uint32_t targetSink, bool onlyFromVirtual)
 {
-    m_sinkInputRoutes.clear();
+    m_selectedSinkInputs.clear();
     m_collectVirtualOnly = onlyFromVirtual;
     pa_operation *listOperation = pa_context_get_sink_input_info_list(
         m_context, &PulseAudioBackend::sinkInputListCallback, this);
-    if (!listOperation)
+    if (!listOperation) {
+        m_collectVirtualOnly = false;
         return false;
+    }
     pa_operation_wait(listOperation);
     const bool listed = pa_operation_get_state(listOperation) == PA_OPERATION_DONE;
     pa_operation_unref(listOperation);
@@ -183,7 +194,7 @@ bool PulseAudioBackend::moveSinkInputs(std::uint32_t targetSink, bool onlyFromVi
     if (!listed)
         return false;
 
-    for (const auto &[id, originalRoute] : m_sinkInputRoutes) {
+    for (const auto &[id, originalRoute] : m_selectedSinkInputs) {
         const std::uint32_t destination = onlyFromVirtual ? originalRoute : targetSink;
         pa_operation *moveOperation = pa_context_move_sink_input_by_index(
             m_context, id, destination, nullptr, nullptr);
@@ -410,6 +421,7 @@ void PulseAudioBackend::stop()
     m_running = false;
     m_collectVirtualOnly = false;
     m_sinkInputRoutes.clear();
+    m_selectedSinkInputs.clear();
     m_originalSinkName.clear();
     m_originalSinkDescription.clear();
 }
