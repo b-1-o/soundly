@@ -115,6 +115,12 @@ std::size_t PipeWireBackend::FloatRingBuffer::pop(float *data, std::size_t count
     return taken;
 }
 
+void PipeWireBackend::FloatRingBuffer::clear() noexcept
+{
+    m_read.store(0, std::memory_order_relaxed);
+    m_write.store(0, std::memory_order_relaxed);
+}
+
 void PipeWireBackend::coreDoneCallback(void *userdata, std::uint32_t, int sequence)
 {
     auto *self = static_cast<PipeWireBackend *>(userdata);
@@ -262,10 +268,8 @@ void PipeWireBackend::outputParamCallback(void *userdata, std::uint32_t id, cons
         spa_format_audio_raw_parse(parameter, &audioInfo) < 0)
         return;
 
-    if (audioInfo.rate >= 22050 && audioInfo.rate <= 192000) {
+    if (audioInfo.rate >= 22050 && audioInfo.rate <= 192000)
         self->m_sampleRate.store(audioInfo.rate, std::memory_order_relaxed);
-        self->m_processor.setSampleRate(audioInfo.rate);
-    }
 }
 
 void PipeWireBackend::sinkProcessCallback(void *userdata)
@@ -755,6 +759,7 @@ void PipeWireBackend::stop()
     pw_thread_loop_destroy(m_loop);
     m_loop = nullptr;
 
+    m_ring.clear();
     m_audioSinks.clear();
     m_streamNodeIds.clear();
     m_previousTargets.clear();
@@ -783,7 +788,7 @@ void PipeWireBackend::processSinkBuffer() noexcept
 
     pw_buffer *buffer = pw_stream_dequeue_buffer(m_virtualSink);
     if (buffer == nullptr) {
-        m_underrunFrames.fetch_add(1, std::memory_order_relaxed);
+        m_bufferStarvationEvents.fetch_add(1, std::memory_order_relaxed);
         return;
     }
 
@@ -791,13 +796,19 @@ void PipeWireBackend::processSinkBuffer() noexcept
     if (spaBuffer != nullptr && spaBuffer->n_datas > 0) {
         spa_data &audioData = spaBuffer->datas[0];
         if (audioData.data != nullptr && audioData.chunk != nullptr) {
-            const auto *input = reinterpret_cast<const float *>(
-                static_cast<const std::uint8_t *>(audioData.data) + audioData.chunk->offset);
+            constexpr std::size_t expectedStride = sizeof(float) * 2U;
+            const std::size_t maxSize = static_cast<std::size_t>(audioData.maxsize);
+            const std::size_t offset = std::min(
+                static_cast<std::size_t>(audioData.chunk->offset), maxSize);
+            const std::size_t availableBytes = std::min(
+                static_cast<std::size_t>(audioData.chunk->size), maxSize - offset);
             const std::size_t stride = audioData.chunk->stride > 0
                 ? static_cast<std::size_t>(audioData.chunk->stride)
-                : sizeof(float) * 2U;
-            if (stride == sizeof(float) * 2U) {
-                const std::size_t frames = audioData.chunk->size / stride;
+                : expectedStride;
+            if (stride == expectedStride) {
+                const std::size_t frames = availableBytes / stride;
+                const auto *input = reinterpret_cast<const float *>(
+                    static_cast<const std::uint8_t *>(audioData.data) + offset);
                 std::size_t offset = 0;
                 while (offset < frames) {
                     const std::size_t count = std::min(
@@ -824,7 +835,7 @@ void PipeWireBackend::fillOutputBuffer() noexcept
 
     pw_buffer *buffer = pw_stream_dequeue_buffer(m_outputStream);
     if (buffer == nullptr) {
-        m_underrunFrames.fetch_add(1, std::memory_order_relaxed);
+        m_bufferStarvationEvents.fetch_add(1, std::memory_order_relaxed);
         return;
     }
 
@@ -858,6 +869,7 @@ void PipeWireBackend::fillOutputBuffer() noexcept
     audioData.chunk->offset = 0;
     audioData.chunk->stride = static_cast<std::int32_t>(stride);
     audioData.chunk->size = static_cast<std::uint32_t>(requestedSamples * sizeof(float));
+    buffer->size = frames;
     pw_stream_queue_buffer(m_outputStream, buffer);
 }
 
@@ -871,6 +883,11 @@ std::uint32_t PipeWireBackend::sampleRate() const noexcept
     return m_sampleRate.load(std::memory_order_relaxed);
 }
 
+std::uint32_t PipeWireBackend::outputSampleRate() const noexcept
+{
+    return m_outputSampleRate.load(std::memory_order_relaxed);
+}
+
 std::uint64_t PipeWireBackend::underrunFrames() const noexcept
 {
     return m_underrunFrames.load(std::memory_order_relaxed);
@@ -879,4 +896,9 @@ std::uint64_t PipeWireBackend::underrunFrames() const noexcept
 std::uint64_t PipeWireBackend::overrunFrames() const noexcept
 {
     return m_overrunFrames.load(std::memory_order_relaxed);
+}
+
+std::uint64_t PipeWireBackend::bufferStarvationEvents() const noexcept
+{
+    return m_bufferStarvationEvents.load(std::memory_order_relaxed);
 }
