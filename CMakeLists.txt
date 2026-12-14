@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
 project(soundly VERSION 0.2.0 LANGUAGES CXX)
 
+include(GNUInstallDirs)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -44,9 +46,21 @@ target_compile_options(soundly PRIVATE
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
-install(TARGETS soundly RUNTIME DESTINATION bin)
-install(FILES data/soundly.desktop DESTINATION share/applications)
-install(FILES data/soundly.svg DESTINATION share/icons/hicolor/scalable/apps)
+# Generate a desktop entry with absolute paths for user-local installs.
+# This lets launchers such as Noctalia start Soundly without relying on PATH.
+set(SOUNDLY_ICON_FILE
+    "${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/scalable/apps/soundly.svg")
+configure_file(
+    data/soundly.desktop.in
+    "${CMAKE_CURRENT_BINARY_DIR}/soundly.desktop"
+    @ONLY
+)
+
+install(TARGETS soundly RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/soundly.desktop"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+install(FILES data/soundly.svg
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
 
 include(CTest)
 if(BUILD_TESTING)
