@@ -116,11 +116,17 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.leftMargin: 18
                     anchors.rightMargin: 18
-                    spacing: 22
+                    spacing: 18
                     ColumnLayout {
                         spacing: 3
-                        Text { text: "PIPEWIRE RATE"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: "DSP RATE"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
                         Text { text: soundly.active ? soundly.sampleRate + " Hz" : "—"; color: "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    }
+                    Rectangle { width: 1; height: 30; color: "#302e38" }
+                    ColumnLayout {
+                        spacing: 3
+                        Text { text: "OUTPUT RATE"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: soundly.active ? soundly.outputSampleRate + " Hz" : "—"; color: "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
                     Rectangle { width: 1; height: 30; color: "#302e38" }
                     ColumnLayout {
@@ -134,8 +140,13 @@ ApplicationWindow {
                         Text { text: "OVERRUN FRAMES"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
                         Text { text: soundly.overrunFrames.toString(); color: soundly.overrunFrames > 0 ? "#e5b277" : "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
+                    Rectangle { width: 1; height: 30; color: "#302e38" }
+                    ColumnLayout {
+                        spacing: 3
+                        Text { text: "BUFFER STARVATIONS"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: soundly.bufferStarvationEvents.toString(); color: soundly.bufferStarvationEvents > 0 ? "#e5b277" : "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    }
                     Item { Layout.fillWidth: true }
-                    Text { text: "Live audio telemetry"; color: window.muted; font.pixelSize: 9 }
                 }
             }
 
