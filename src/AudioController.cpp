@@ -1,0 +1,160 @@
+#include "AudioController.h"
+
+#include <algorithm>
+
+AudioController::AudioController(QObject *parent)
+    : QObject(parent)
+    , m_backend(m_processor)
+{
+    m_eq.fill(0.0);
+    syncDsp();
+}
+
+AudioController::~AudioController()
+{
+    stop();
+}
+
+QString AudioController::outputDevice() const
+{
+    const QString device = m_backend.outputDescription();
+    return device.isEmpty() ? QStringLiteral("System default output") : device;
+}
+
+QVariantList AudioController::eqBands() const
+{
+    QVariantList result;
+    result.reserve(static_cast<qsizetype>(m_eq.size()));
+    for (const double gain : m_eq)
+        result.append(gain);
+    return result;
+}
+
+void AudioController::setStatus(const QString &value)
+{
+    if (m_status == value)
+        return;
+    m_status = value;
+    emit statusChanged();
+}
+
+void AudioController::syncDsp()
+{
+    for (std::size_t i = 0; i < m_eq.size(); ++i)
+        m_processor.setEqBand(i, static_cast<float>(m_eq[i]));
+    m_processor.setBass(static_cast<float>(m_bass));
+    m_processor.setClarity(static_cast<float>(m_clarity));
+    m_processor.setAmbience(static_cast<float>(m_ambience));
+    m_processor.setWidth(static_cast<float>(m_width));
+    m_processor.setMasterGain(static_cast<float>(m_masterGain));
+    emit settingsChanged();
+}
+
+void AudioController::toggle()
+{
+    if (active())
+        stop();
+    else
+        start();
+}
+
+void AudioController::start()
+{
+    if (active())
+        return;
+    QString error;
+    if (!m_backend.start(error)) {
+        setStatus(error);
+        emit activeChanged();
+        return;
+    }
+    setStatus(QStringLiteral("Processing system audio · %1").arg(outputDevice()));
+    emit activeChanged();
+}
+
+void AudioController::stop()
+{
+    if (!active())
+        return;
+    m_backend.stop();
+    setStatus(QStringLiteral("Audio processing is off"));
+    emit activeChanged();
+}
+
+void AudioController::setEqBand(int index, double gainDb)
+{
+    if (index < 0 || index >= static_cast<int>(m_eq.size()))
+        return;
+    m_eq[static_cast<std::size_t>(index)] = std::clamp(gainDb, -12.0, 12.0);
+    m_processor.setEqBand(static_cast<std::size_t>(index), static_cast<float>(gainDb));
+    m_preset = QStringLiteral("Custom");
+    emit settingsChanged();
+}
+
+void AudioController::setBass(double value)
+{
+    m_bass = std::clamp(value, 0.0, 10.0);
+    m_processor.setBass(static_cast<float>(m_bass));
+    m_preset = QStringLiteral("Custom");
+    emit settingsChanged();
+}
+
+void AudioController::setClarity(double value)
+{
+    m_clarity = std::clamp(value, 0.0, 10.0);
+    m_processor.setClarity(static_cast<float>(m_clarity));
+    m_preset = QStringLiteral("Custom");
+    emit settingsChanged();
+}
+
+void AudioController::setAmbience(double value)
+{
+    m_ambience = std::clamp(value, 0.0, 10.0);
+    m_processor.setAmbience(static_cast<float>(m_ambience));
+    m_preset = QStringLiteral("Custom");
+    emit settingsChanged();
+}
+
+void AudioController::setWidth(double value)
+{
+    m_width = std::clamp(value, 0.0, 10.0);
+    m_processor.setWidth(static_cast<float>(m_width));
+    m_preset = QStringLiteral("Custom");
+    emit settingsChanged();
+}
+
+void AudioController::setMasterGain(double value)
+{
+    m_masterGain = std::clamp(value, -18.0, 6.0);
+    m_processor.setMasterGain(static_cast<float>(m_masterGain));
+    m_preset = QStringLiteral("Custom");
+    emit settingsChanged();
+}
+
+void AudioController::applyPreset(const QString &name)
+{
+    m_preset = name;
+    m_eq.fill(0.0);
+
+    if (name == QStringLiteral("Music")) {
+        m_eq = {-1.0, 0.5, 1.0, 0.0, -0.5, 1.0, 1.5, 1.0, 0.5, -0.5};
+        m_bass = 3.2; m_clarity = 3.5; m_ambience = 1.5; m_width = 3.0; m_masterGain = -3.0;
+    } else if (name == QStringLiteral("Spatial")) {
+        m_eq = {-1.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0};
+        m_bass = 1.5; m_clarity = 2.5; m_ambience = 2.5; m_width = 7.0; m_masterGain = -4.0;
+    } else if (name == QStringLiteral("Bass")) {
+        m_eq = {1.0, 1.5, 1.0, 0.0, -0.5, 0.0, 0.0, 0.0, 0.0, 0.0};
+        m_bass = 6.0; m_clarity = 1.5; m_ambience = 0.5; m_width = 1.5; m_masterGain = -5.0;
+    } else if (name == QStringLiteral("Gaming")) {
+        m_eq = {0.0, -0.5, -0.5, 0.5, 1.5, 2.0, 1.5, 1.0, 0.5, 0.0};
+        m_bass = 0.5; m_clarity = 2.0; m_ambience = 0.0; m_width = 2.5; m_masterGain = -3.0;
+    } else if (name == QStringLiteral("Cinema")) {
+        m_eq = {2.0, 1.5, 0.5, 0.0, 0.0, 0.5, 1.0, 1.5, 1.0, 0.5};
+        m_bass = 3.5; m_clarity = 2.5; m_ambience = 3.0; m_width = 5.0; m_masterGain = -5.0;
+    } else {
+        m_preset = QStringLiteral("Balanced");
+        m_bass = 2.0; m_clarity = 2.0; m_ambience = 1.0; m_width = 2.0; m_masterGain = -2.0;
+    }
+
+    syncDsp();
+}

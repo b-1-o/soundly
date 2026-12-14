@@ -1,0 +1,71 @@
+#pragma once
+
+#include "audio/DspProcessor.h"
+#include "audio/PulseAudioBackend.h"
+
+#include <QObject>
+#include <QVariantList>
+
+#include <array>
+
+class AudioController final : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString outputDevice READ outputDevice NOTIFY statusChanged)
+    Q_PROPERTY(QVariantList eqBands READ eqBands NOTIFY settingsChanged)
+    Q_PROPERTY(double bass READ bass WRITE setBass NOTIFY settingsChanged)
+    Q_PROPERTY(double clarity READ clarity WRITE setClarity NOTIFY settingsChanged)
+    Q_PROPERTY(double ambience READ ambience WRITE setAmbience NOTIFY settingsChanged)
+    Q_PROPERTY(double width READ width WRITE setWidth NOTIFY settingsChanged)
+    Q_PROPERTY(double masterGain READ masterGain WRITE setMasterGain NOTIFY settingsChanged)
+    Q_PROPERTY(QString preset READ preset NOTIFY settingsChanged)
+
+public:
+    explicit AudioController(QObject *parent = nullptr);
+    ~AudioController() override;
+
+    bool active() const noexcept { return m_backend.isRunning(); }
+    QString status() const { return m_status; }
+    QString outputDevice() const;
+    QVariantList eqBands() const;
+    double bass() const noexcept { return m_bass; }
+    double clarity() const noexcept { return m_clarity; }
+    double ambience() const noexcept { return m_ambience; }
+    double width() const noexcept { return m_width; }
+    double masterGain() const noexcept { return m_masterGain; }
+    QString preset() const { return m_preset; }
+
+    Q_INVOKABLE void toggle();
+    Q_INVOKABLE void start();
+    Q_INVOKABLE void stop();
+    Q_INVOKABLE void setEqBand(int index, double gainDb);
+    Q_INVOKABLE void applyPreset(const QString &name);
+
+    void setBass(double value);
+    void setClarity(double value);
+    void setAmbience(double value);
+    void setWidth(double value);
+    void setMasterGain(double value);
+
+signals:
+    void activeChanged();
+    void statusChanged();
+    void settingsChanged();
+
+private:
+    void syncDsp();
+    void setStatus(const QString &status);
+
+    DspProcessor m_processor;
+    PulseAudioBackend m_backend;
+    std::array<double, DspProcessor::EqBandCount> m_eq{};
+    double m_bass{2.0};
+    double m_clarity{2.0};
+    double m_ambience{1.0};
+    double m_width{2.0};
+    double m_masterGain{-2.0};
+    QString m_preset{QStringLiteral("Balanced")};
+    QString m_status{QStringLiteral("Ready · PipeWire audio backend")};
+};
