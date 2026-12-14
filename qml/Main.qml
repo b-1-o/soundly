@@ -36,8 +36,8 @@ ApplicationWindow {
             }
             ColumnLayout {
                 spacing: 0
-                Text { text: "SOUNDLY"; color: "#f4f0f8"; font.pixelSize: 18; font.weight: Font.DemiBold; letterSpacing: 2.2 }
-                Text { text: "SYSTEM AUDIO ENHANCER"; color: window.muted; font.pixelSize: 9; letterSpacing: 1.4 }
+                Text { text: "SOUNDLY"; color: "#f4f0f8"; font.pixelSize: 18; font.weight: Font.DemiBold; font.letterSpacing: 2.2 }
+                Text { text: "SYSTEM AUDIO ENHANCER"; color: window.muted; font.pixelSize: 9; font.letterSpacing: 1.4 }
             }
             Item { Layout.fillWidth: true }
             Rectangle {
@@ -47,7 +47,7 @@ ApplicationWindow {
                 Row {
                     anchors.centerIn: parent; spacing: 8
                     Rectangle { width: 7; height: 7; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: soundly.active ? "#79d69b" : "#777480" }
-                    Text { id: statusLabel; text: soundly.active ? "ENGINE ACTIVE" : "ENGINE IDLE"; color: soundly.active ? "#9ee3b5" : "#aaa7b2"; font.pixelSize: 10; font.weight: Font.DemiBold; letterSpacing: 1 }
+                    Text { id: statusLabel; text: soundly.active ? "ENGINE ACTIVE" : "ENGINE IDLE"; color: soundly.active ? "#9ee3b5" : "#aaa7b2"; font.pixelSize: 10; font.weight: Font.DemiBold; font.letterSpacing: 1 }
                 }
             }
         }
@@ -85,7 +85,7 @@ ApplicationWindow {
                     anchors.fill: parent; anchors.margins: 20; spacing: 18
                     ColumnLayout {
                         spacing: 5
-                        Text { text: "OUTPUT DEVICE"; color: window.muted; font.pixelSize: 9; font.weight: Font.DemiBold; letterSpacing: 1.5 }
+                        Text { text: "OUTPUT DEVICE"; color: window.muted; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1.5 }
                         Text { text: soundly.outputDevice; color: "#f0edf4"; font.pixelSize: 14; font.weight: Font.Medium }
                         Text { text: "Native PipeWire virtual sink"; color: window.muted; font.pixelSize: 10 }
                     }
@@ -93,7 +93,7 @@ ApplicationWindow {
                     Rectangle { width: 1; Layout.fillHeight: true; color: "#302e38" }
                     ColumnLayout {
                         spacing: 5
-                        Text { text: "ACTIVE PRESET"; color: window.muted; font.pixelSize: 9; font.weight: Font.DemiBold; letterSpacing: 1.5 }
+                        Text { text: "ACTIVE PRESET"; color: window.muted; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1.5 }
                         ComboBox {
                             id: presetBox
                             model: ["Balanced", "Music", "Spatial", "Bass", "Gaming", "Cinema"]
@@ -119,31 +119,31 @@ ApplicationWindow {
                     spacing: 18
                     ColumnLayout {
                         spacing: 3
-                        Text { text: "DSP RATE"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: "DSP RATE"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
                         Text { text: soundly.active ? soundly.sampleRate + " Hz" : "—"; color: "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
                     Rectangle { width: 1; height: 30; color: "#302e38" }
                     ColumnLayout {
                         spacing: 3
-                        Text { text: "OUTPUT RATE"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: "OUTPUT RATE"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
                         Text { text: soundly.active ? soundly.outputSampleRate + " Hz" : "—"; color: "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
                     Rectangle { width: 1; height: 30; color: "#302e38" }
                     ColumnLayout {
                         spacing: 3
-                        Text { text: "UNDERRUN FRAMES"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: "UNDERRUN FRAMES"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
                         Text { text: soundly.underrunFrames.toString(); color: soundly.underrunFrames > 0 ? "#e5b277" : "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
                     Rectangle { width: 1; height: 30; color: "#302e38" }
                     ColumnLayout {
                         spacing: 3
-                        Text { text: "OVERRUN FRAMES"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: "OVERRUN FRAMES"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
                         Text { text: soundly.overrunFrames.toString(); color: soundly.overrunFrames > 0 ? "#e5b277" : "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
                     Rectangle { width: 1; height: 30; color: "#302e38" }
                     ColumnLayout {
                         spacing: 3
-                        Text { text: "BUFFER STARVATIONS"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: "BUFFER STARVATIONS"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
                         Text { text: soundly.bufferStarvationEvents.toString(); color: soundly.bufferStarvationEvents > 0 ? "#e5b277" : "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
                     Item { Layout.fillWidth: true }
@@ -159,7 +159,7 @@ ApplicationWindow {
                         anchors.fill: parent; anchors.margins: 20; spacing: 12
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: "10-BAND EQUALIZER"; color: "#f3eff7"; font.pixelSize: 12; font.weight: Font.DemiBold; letterSpacing: 1.1 }
+                            Text { text: "10-BAND EQUALIZER"; color: "#f3eff7"; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 1.1 }
                             Item { Layout.fillWidth: true }
                             Text { text: "±12 dB"; color: window.muted; font.pixelSize: 10 }
                         }
@@ -195,7 +195,7 @@ ApplicationWindow {
                     radius: 18; color: window.panel; border.color: "#292832"
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 20; spacing: 16
-                        Text { text: "MASTER OUTPUT"; color: "#f3eff7"; font.pixelSize: 12; font.weight: Font.DemiBold; letterSpacing: 1.1 }
+                        Text { text: "MASTER OUTPUT"; color: "#f3eff7"; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 1.1 }
                         Text { text: soundly.masterGain.toFixed(1) + " dB"; color: window.accent; font.pixelSize: 27; font.weight: Font.DemiBold }
                         Slider {
                             id: masterSlider
@@ -231,7 +231,7 @@ ApplicationWindow {
                     anchors.fill: parent; anchors.margins: 20; spacing: 16
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "SOUND ENHANCEMENT"; color: "#f3eff7"; font.pixelSize: 12; font.weight: Font.DemiBold; letterSpacing: 1.1 }
+                        Text { text: "SOUND ENHANCEMENT"; color: "#f3eff7"; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 1.1 }
                         Item { Layout.fillWidth: true }
                         Text { text: "Adjust in real time"; color: window.muted; font.pixelSize: 10 }
                     }
