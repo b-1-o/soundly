@@ -269,7 +269,7 @@ void PipeWireBackend::outputParamCallback(void *userdata, std::uint32_t id, cons
         return;
 
     if (audioInfo.rate >= 22050 && audioInfo.rate <= 192000)
-        self->m_sampleRate.store(audioInfo.rate, std::memory_order_relaxed);
+        self->m_outputSampleRate.store(audioInfo.rate, std::memory_order_relaxed);
 }
 
 void PipeWireBackend::sinkProcessCallback(void *userdata)
@@ -604,7 +604,7 @@ void PipeWireBackend::handleRegistryNode(std::uint32_t id, const spa_dict *prope
             previous.value = originalTarget;
             previous.type = StringMetadataType;
         }
-        m_previousTargets[id] = std::move(previous);
+        m_previousTargets.try_emplace(id, std::move(previous));
         routeNewStream(id);
     }
 }
