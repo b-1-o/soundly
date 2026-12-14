@@ -3,10 +3,13 @@
 #include "DspProcessor.h"
 
 #include <pulse/pulseaudio.h>
+#include <QString>
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 class PulseAudioBackend final
@@ -69,5 +72,6 @@ private:
     std::array<float, ProcessChunkSamples> m_processBuffer{};
     bool m_defaultChanged{false};
     bool m_running{false};
-    std::vector<std::uint32_t> m_sinkInputIds;
+    bool m_collectVirtualOnly{false};
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> m_sinkInputRoutes;
 };
