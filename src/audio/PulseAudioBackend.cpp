@@ -1,7 +1,6 @@
 #include "PulseAudioBackend.h"
 
 #include <algorithm>
-#include <cstring>
 
 PulseAudioBackend::PulseAudioBackend(DspProcessor &processor)
     : m_processor(processor)
@@ -77,9 +76,16 @@ void PulseAudioBackend::sinkInputListCallback(pa_context *, const pa_sink_input_
                                                int eol, void *userdata)
 {
     auto *self = static_cast<PulseAudioBackend *>(userdata);
-    if (eol == 0 && info) {
-        if (self->m_virtualSinkIndex == PA_INVALID_INDEX || info->sink == self->m_virtualSinkIndex)
-            self->m_sinkInputIds.push_back(info->index);
+    if (eol != 0 || !info || self->m_virtualSinkIndex == PA_INVALID_INDEX)
+        return;
+
+    const bool shouldMove = self->m_collectVirtualOnly
+        ? info->sink == self->m_virtualSinkIndex
+        : info->sink != self->m_virtualSinkIndex;
+    if (shouldMove) {
+        const std::uint32_t originalRoute = self->m_collectVirtualOnly
+            ? self->m_originalSinkIndex : info->sink;
+        self->m_sinkInputRoutes.emplace_back(info->index, originalRoute);
     }
 }
 
@@ -110,8 +116,7 @@ void PulseAudioBackend::playbackWriteCallback(pa_stream *stream, std::size_t, vo
     if (copied < sampleCount)
         std::fill(samples + copied, samples + sampleCount, 0.0F);
 
-    const std::size_t alignedBytes = sampleCount * sizeof(float);
-    if (pa_stream_write(stream, buffer, alignedBytes, nullptr, 0, PA_SEEK_RELATIVE) < 0)
+    if (pa_stream_write(stream, buffer, sampleCount * sizeof(float), nullptr, 0, PA_SEEK_RELATIVE) < 0)
         pa_stream_cancel_write(stream);
 }
 
@@ -165,7 +170,8 @@ bool PulseAudioBackend::setDefaultSink(const char *name)
 
 bool PulseAudioBackend::moveSinkInputs(std::uint32_t targetSink, bool onlyFromVirtual)
 {
-    m_sinkInputIds.clear();
+    m_sinkInputRoutes.clear();
+    m_collectVirtualOnly = onlyFromVirtual;
     pa_operation *listOperation = pa_context_get_sink_input_info_list(
         m_context, &PulseAudioBackend::sinkInputListCallback, this);
     if (!listOperation)
@@ -173,18 +179,19 @@ bool PulseAudioBackend::moveSinkInputs(std::uint32_t targetSink, bool onlyFromVi
     pa_operation_wait(listOperation);
     const bool listed = pa_operation_get_state(listOperation) == PA_OPERATION_DONE;
     pa_operation_unref(listOperation);
+    m_collectVirtualOnly = false;
     if (!listed)
         return false;
 
-    for (const auto id : m_sinkInputIds) {
+    for (const auto &[id, originalRoute] : m_sinkInputRoutes) {
+        const std::uint32_t destination = onlyFromVirtual ? originalRoute : targetSink;
         pa_operation *moveOperation = pa_context_move_sink_input_by_index(
-            m_context, id, targetSink, nullptr, nullptr);
+            m_context, id, destination, nullptr, nullptr);
         if (!moveOperation)
             continue;
         pa_operation_wait(moveOperation);
         pa_operation_unref(moveOperation);
     }
-    (void)onlyFromVirtual;
     return true;
 }
 
@@ -192,7 +199,7 @@ void PulseAudioBackend::processCaptured(const void *data, std::size_t bytes) noe
 {
     const std::size_t totalSamples = bytes / sizeof(float);
     if (data == nullptr) {
-        std::fill(m_processBuffer.begin(), m_processBuffer.end(), 0.0F);
+        m_processBuffer.fill(0.0F);
         std::size_t remaining = totalSamples;
         while (remaining > 0) {
             const std::size_t count = std::min(remaining, m_processBuffer.size());
@@ -204,8 +211,8 @@ void PulseAudioBackend::processCaptured(const void *data, std::size_t bytes) noe
 
     const auto *input = static_cast<const float *>(data);
     std::size_t offset = 0;
-    while (offset < totalSamples) {
-        const std::size_t count = std::min(totalSamples - offset, m_processBuffer.size());
+    while (offset + 1U < totalSamples) {
+        const std::size_t count = std::min(totalSamples - offset, m_processBuffer.size()) & ~std::size_t{1};
         std::copy_n(input + offset, count, m_processBuffer.data());
         const std::size_t frames = count / 2U;
         m_processor.process(m_processBuffer.data(), frames);
@@ -296,7 +303,12 @@ bool PulseAudioBackend::start(QString &errorMessage)
         return false;
     }
     m_defaultChanged = true;
-    moveSinkInputs(m_virtualSinkIndex, false);
+    if (!moveSinkInputs(m_virtualSinkIndex, false)) {
+        errorMessage = QStringLiteral("Could not route existing desktop audio into Soundly.");
+        pa_threaded_mainloop_unlock(m_loop);
+        stop();
+        return false;
+    }
 
     pa_sample_spec sampleSpec{};
     sampleSpec.format = PA_SAMPLE_FLOAT32NE;
@@ -359,21 +371,7 @@ void PulseAudioBackend::stop()
     if (m_context && pa_context_get_state(m_context) == PA_CONTEXT_READY) {
         if (m_defaultChanged && m_originalSinkIndex != PA_INVALID_INDEX) {
             setDefaultSink(m_originalSinkName.c_str());
-            m_sinkInputIds.clear();
-            pa_operation *listOperation = pa_context_get_sink_input_info_list(
-                m_context, &PulseAudioBackend::sinkInputListCallback, this);
-            if (listOperation) {
-                pa_operation_wait(listOperation);
-                pa_operation_unref(listOperation);
-                for (const auto id : m_sinkInputIds) {
-                    pa_operation *moveOperation = pa_context_move_sink_input_by_index(
-                        m_context, id, m_originalSinkIndex, nullptr, nullptr);
-                    if (moveOperation) {
-                        pa_operation_wait(moveOperation);
-                        pa_operation_unref(moveOperation);
-                    }
-                }
-            }
+            moveSinkInputs(m_originalSinkIndex, true);
         }
 
         if (m_recordStream) {
@@ -410,6 +408,8 @@ void PulseAudioBackend::stop()
     m_virtualSinkIndex = PA_INVALID_INDEX;
     m_defaultChanged = false;
     m_running = false;
+    m_collectVirtualOnly = false;
+    m_sinkInputRoutes.clear();
     m_originalSinkName.clear();
     m_originalSinkDescription.clear();
 }
