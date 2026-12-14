@@ -17,6 +17,8 @@ public:
     void setAmbience(float amount) noexcept;
     void setWidth(float amount) noexcept;
     void setMasterGain(float gainDb) noexcept;
+    void setLeveling(float amount) noexcept;
+    void setDynamicBoost(float amount) noexcept;
 
     // Interleaved stereo float32. No memory allocation or locks in the audio callback.
     void process(float *samples, std::size_t frames) noexcept;
@@ -52,6 +54,8 @@ private:
     std::atomic<float> m_ambience{0.0F};
     std::atomic<float> m_width{0.0F};
     std::atomic<float> m_masterGainDb{0.0F};
+    std::atomic<float> m_leveling{0.0F};
+    std::atomic<float> m_dynamicBoost{0.0F};
 
     std::array<float, DelaySize> m_delayLeft{};
     std::array<float, DelaySize> m_delayRight{};
@@ -59,5 +63,6 @@ private:
 
     float m_trebleLowLeft{0.0F};
     float m_trebleLowRight{0.0F};
+    float m_levelingGain{1.0F};
     float m_limiterGain{1.0F};
 };
