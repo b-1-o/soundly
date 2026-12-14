@@ -35,6 +35,8 @@ private:
         double z1Left{0.0}, z2Left{0.0}, z1Right{0.0}, z2Right{0.0};
 
         void configurePeaking(double sampleRate, double frequency, double q, double gainDb) noexcept;
+        void configureLowShelf(double sampleRate, double frequency, double gainDb) noexcept;
+        void configureHighShelf(double sampleRate, double frequency, double gainDb) noexcept;
         void smooth(double coefficient) noexcept;
         float processLeft(float input) noexcept;
         float processRight(float input) noexcept;
@@ -52,6 +54,7 @@ private:
     std::array<float, EqBandCount> m_lastEqGain{};
     std::array<Biquad, EqBandCount> m_eq{};
     Biquad m_bassFilter{};
+    Biquad m_clarityFilter{};
 
     std::atomic<float> m_bass{0.0F};
     std::atomic<float> m_clarity{0.0F};
@@ -80,6 +83,8 @@ private:
 
     float m_trebleLowLeft{0.0F};
     float m_trebleLowRight{0.0F};
+    float m_bassLowLeft{0.0F};
+    float m_bassLowRight{0.0F};
     float m_levelingGain{1.0F};
     float m_claritySmoothed{0.0F};
     float m_ambienceSmoothed{0.0F};
