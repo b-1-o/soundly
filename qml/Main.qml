@@ -300,7 +300,7 @@ ApplicationWindow {
 
             Text {
                 Layout.fillWidth: true; Layout.bottomMargin: 24
-                text: "SOUNDLY 0.1.0  ·  BUILT FOR LINUX BY B1O"
+                text: "SOUNDLY 0.2.0  ·  BUILT FOR LINUX BY B1O"
                 color: "#65616c"; font.pixelSize: 9; horizontalAlignment: Text.AlignHCenter; font.letterSpacing: 1.2
             }
         }
