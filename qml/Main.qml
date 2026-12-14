@@ -97,12 +97,7 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
-                    background: Rectangle {
-                        radius: 12
-                        color: window.accent
-                        implicitWidth: 164
-                        implicitHeight: 42
-                    }
+                    background: Rectangle { radius: 12; color: window.accent; implicitWidth: 164; implicitHeight: 42 }
                 }
             }
 
@@ -123,9 +118,7 @@ ApplicationWindow {
                         Text { text: "PipeWire · PulseAudio compatibility"; color: window.muted; font.pixelSize: 10 }
                     }
                     Item { Layout.fillWidth: true }
-                    Rectangle {
-                        width: 1; Layout.fillHeight: true; color: "#302e38"
-                    }
+                    Rectangle { width: 1; Layout.fillHeight: true; color: "#302e38" }
                     ColumnLayout {
                         spacing: 5
                         Text { text: "ACTIVE PRESET"; color: window.muted; font.pixelSize: 9; font.weight: Font.DemiBold; letterSpacing: 1.5 }
@@ -176,7 +169,6 @@ ApplicationWindow {
                                     spacing: 7
                                     Text { text: soundly.eqBands[index].toFixed(1); color: "#bba2d3"; font.pixelSize: 9; Layout.alignment: Qt.AlignHCenter }
                                     Slider {
-                                        id: bandSlider
                                         Layout.fillHeight: true
                                         Layout.alignment: Qt.AlignHCenter
                                         orientation: Qt.Vertical
@@ -244,7 +236,7 @@ ApplicationWindow {
                 radius: 18
                 color: window.panel
                 border.color: "#292832"
-                implicitHeight: 235
+                implicitHeight: 270
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 20
@@ -257,8 +249,8 @@ ApplicationWindow {
                     }
                     GridLayout {
                         Layout.fillWidth: true
-                        columns: 4
-                        columnSpacing: 22
+                        columns: 3
+                        columnSpacing: 24
                         rowSpacing: 12
 
                         ColumnLayout {
@@ -288,6 +280,20 @@ ApplicationWindow {
                             Text { text: soundly.width.toFixed(1); color: window.accent; font.pixelSize: 19 }
                             Slider { Layout.fillWidth: true; from: 0; to: 10; value: soundly.width; onMoved: soundly.width = value }
                             Text { text: "Mid / Side widening"; color: window.muted; font.pixelSize: 9 }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Text { text: "VOLUME LEVELING"; color: "#e9e4ee"; font.pixelSize: 10; font.weight: Font.DemiBold }
+                            Text { text: soundly.leveling.toFixed(1); color: window.accent; font.pixelSize: 19 }
+                            Slider { Layout.fillWidth: true; from: 0; to: 10; value: soundly.leveling; onMoved: soundly.leveling = value }
+                            Text { text: "Adaptive loudness"; color: window.muted; font.pixelSize: 9 }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Text { text: "DYNAMIC BOOST"; color: "#e9e4ee"; font.pixelSize: 10; font.weight: Font.DemiBold }
+                            Text { text: soundly.dynamicBoost.toFixed(1); color: window.accent; font.pixelSize: 19 }
+                            Slider { Layout.fillWidth: true; from: 0; to: 10; value: soundly.dynamicBoost; onMoved: soundly.dynamicBoost = value }
+                            Text { text: "Level boost + peak control"; color: window.muted; font.pixelSize: 9 }
                         }
                     }
                 }
