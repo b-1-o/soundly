@@ -1,12 +1,25 @@
 #include "AudioController.h"
 
+#include <QSettings>
 #include <algorithm>
 
 AudioController::AudioController(QObject *parent)
     : QObject(parent)
     , m_backend(m_processor)
 {
-    m_eq.fill(0.0);
+    QSettings settings;
+    m_preset = settings.value(QStringLiteral("audio/preset"), m_preset).toString();
+    m_bass = settings.value(QStringLiteral("audio/bass"), m_bass).toDouble();
+    m_clarity = settings.value(QStringLiteral("audio/clarity"), m_clarity).toDouble();
+    m_ambience = settings.value(QStringLiteral("audio/ambience"), m_ambience).toDouble();
+    m_width = settings.value(QStringLiteral("audio/width"), m_width).toDouble();
+    m_masterGain = settings.value(QStringLiteral("audio/masterGain"), m_masterGain).toDouble();
+    m_leveling = settings.value(QStringLiteral("audio/leveling"), m_leveling).toDouble();
+    m_dynamicBoost = settings.value(QStringLiteral("audio/dynamicBoost"), m_dynamicBoost).toDouble();
+    for (std::size_t i = 0; i < m_eq.size(); ++i) {
+        const QString key = QStringLiteral("audio/eq/%1").arg(i);
+        m_eq[i] = settings.value(key, 0.0).toDouble();
+    }
     syncDsp();
 }
 
@@ -38,6 +51,21 @@ void AudioController::setStatus(const QString &value)
     emit statusChanged();
 }
 
+void AudioController::saveSettings() const
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("audio/preset"), m_preset);
+    settings.setValue(QStringLiteral("audio/bass"), m_bass);
+    settings.setValue(QStringLiteral("audio/clarity"), m_clarity);
+    settings.setValue(QStringLiteral("audio/ambience"), m_ambience);
+    settings.setValue(QStringLiteral("audio/width"), m_width);
+    settings.setValue(QStringLiteral("audio/masterGain"), m_masterGain);
+    settings.setValue(QStringLiteral("audio/leveling"), m_leveling);
+    settings.setValue(QStringLiteral("audio/dynamicBoost"), m_dynamicBoost);
+    for (std::size_t i = 0; i < m_eq.size(); ++i)
+        settings.setValue(QStringLiteral("audio/eq/%1").arg(i), m_eq[i]);
+}
+
 void AudioController::syncDsp()
 {
     for (std::size_t i = 0; i < m_eq.size(); ++i)
@@ -49,6 +77,7 @@ void AudioController::syncDsp()
     m_processor.setMasterGain(static_cast<float>(m_masterGain));
     m_processor.setLeveling(static_cast<float>(m_leveling));
     m_processor.setDynamicBoost(static_cast<float>(m_dynamicBoost));
+    saveSettings();
     emit settingsChanged();
 }
 
@@ -90,6 +119,7 @@ void AudioController::setEqBand(int index, double gainDb)
     m_eq[static_cast<std::size_t>(index)] = std::clamp(gainDb, -12.0, 12.0);
     m_processor.setEqBand(static_cast<std::size_t>(index), static_cast<float>(gainDb));
     m_preset = QStringLiteral("Custom");
+    saveSettings();
     emit settingsChanged();
 }
 
@@ -98,6 +128,7 @@ void AudioController::setBass(double value)
     m_bass = std::clamp(value, 0.0, 10.0);
     m_processor.setBass(static_cast<float>(m_bass));
     m_preset = QStringLiteral("Custom");
+    saveSettings();
     emit settingsChanged();
 }
 
@@ -106,6 +137,7 @@ void AudioController::setClarity(double value)
     m_clarity = std::clamp(value, 0.0, 10.0);
     m_processor.setClarity(static_cast<float>(m_clarity));
     m_preset = QStringLiteral("Custom");
+    saveSettings();
     emit settingsChanged();
 }
 
@@ -114,6 +146,7 @@ void AudioController::setAmbience(double value)
     m_ambience = std::clamp(value, 0.0, 10.0);
     m_processor.setAmbience(static_cast<float>(m_ambience));
     m_preset = QStringLiteral("Custom");
+    saveSettings();
     emit settingsChanged();
 }
 
@@ -122,6 +155,7 @@ void AudioController::setWidth(double value)
     m_width = std::clamp(value, 0.0, 10.0);
     m_processor.setWidth(static_cast<float>(m_width));
     m_preset = QStringLiteral("Custom");
+    saveSettings();
     emit settingsChanged();
 }
 
@@ -130,6 +164,7 @@ void AudioController::setMasterGain(double value)
     m_masterGain = std::clamp(value, -18.0, 6.0);
     m_processor.setMasterGain(static_cast<float>(m_masterGain));
     m_preset = QStringLiteral("Custom");
+    saveSettings();
     emit settingsChanged();
 }
 
@@ -138,6 +173,7 @@ void AudioController::setLeveling(double value)
     m_leveling = std::clamp(value, 0.0, 10.0);
     m_processor.setLeveling(static_cast<float>(m_leveling));
     m_preset = QStringLiteral("Custom");
+    saveSettings();
     emit settingsChanged();
 }
 
@@ -146,6 +182,7 @@ void AudioController::setDynamicBoost(double value)
     m_dynamicBoost = std::clamp(value, 0.0, 10.0);
     m_processor.setDynamicBoost(static_cast<float>(m_dynamicBoost));
     m_preset = QStringLiteral("Custom");
+    saveSettings();
     emit settingsChanged();
 }
 
