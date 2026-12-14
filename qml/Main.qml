@@ -87,7 +87,7 @@ ApplicationWindow {
                         spacing: 5
                         Text { text: "OUTPUT DEVICE"; color: window.muted; font.pixelSize: 9; font.weight: Font.DemiBold; letterSpacing: 1.5 }
                         Text { text: soundly.outputDevice; color: "#f0edf4"; font.pixelSize: 14; font.weight: Font.Medium }
-                        Text { text: "PipeWire · PulseAudio compatibility"; color: window.muted; font.pixelSize: 10 }
+                        Text { text: "Native PipeWire virtual sink"; color: window.muted; font.pixelSize: 10 }
                     }
                     Item { Layout.fillWidth: true }
                     Rectangle { width: 1; Layout.fillHeight: true; color: "#302e38" }
@@ -103,6 +103,39 @@ ApplicationWindow {
                             background: Rectangle { color: window.panelSoft; border.color: "#383541"; radius: 9 }
                         }
                     }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                radius: 14
+                color: window.panel
+                border.color: "#292832"
+                implicitHeight: 66
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 18
+                    anchors.rightMargin: 18
+                    spacing: 22
+                    ColumnLayout {
+                        spacing: 3
+                        Text { text: "PIPEWIRE RATE"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: soundly.active ? soundly.sampleRate + " Hz" : "—"; color: "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    }
+                    Rectangle { width: 1; height: 30; color: "#302e38" }
+                    ColumnLayout {
+                        spacing: 3
+                        Text { text: "UNDERRUN FRAMES"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: soundly.underrunFrames.toString(); color: soundly.underrunFrames > 0 ? "#e5b277" : "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    }
+                    Rectangle { width: 1; height: 30; color: "#302e38" }
+                    ColumnLayout {
+                        spacing: 3
+                        Text { text: "OVERRUN FRAMES"; color: window.muted; font.pixelSize: 8; font.weight: Font.DemiBold; letterSpacing: 1.2 }
+                        Text { text: soundly.overrunFrames.toString(); color: soundly.overrunFrames > 0 ? "#e5b277" : "#eee8f4"; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text { text: "Live audio telemetry"; color: window.muted; font.pixelSize: 9 }
                 }
             }
 
