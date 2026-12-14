@@ -20,36 +20,46 @@ constexpr const char *TargetObjectKey = "target.object";
 constexpr const char *JsonMetadataType = "Spa:String:JSON";
 constexpr const char *StringMetadataType = "Spa:String";
 
-const pw_core_events CoreEvents{
-    .version = PW_VERSION_CORE_EVENTS,
-    .done = &PipeWireBackend::coreDoneCallback,
-    .error = &PipeWireBackend::coreErrorCallback
-};
+const pw_core_events CoreEvents = [] {
+    pw_core_events events{};
+    events.version = PW_VERSION_CORE_EVENTS;
+    events.done = &PipeWireBackend::coreDoneCallback;
+    events.error = &PipeWireBackend::coreErrorCallback;
+    return events;
+}();
 
-const pw_registry_events RegistryEvents{
-    .version = PW_VERSION_REGISTRY_EVENTS,
-    .global = &PipeWireBackend::registryGlobalCallback,
-    .global_remove = &PipeWireBackend::registryRemoveCallback
-};
+const pw_registry_events RegistryEvents = [] {
+    pw_registry_events events{};
+    events.version = PW_VERSION_REGISTRY_EVENTS;
+    events.global = &PipeWireBackend::registryGlobalCallback;
+    events.global_remove = &PipeWireBackend::registryRemoveCallback;
+    return events;
+}();
 
-const pw_metadata_events MetadataEvents{
-    .version = PW_VERSION_METADATA_EVENTS,
-    .property = &PipeWireBackend::metadataPropertyCallback
-};
+const pw_metadata_events MetadataEvents = [] {
+    pw_metadata_events events{};
+    events.version = PW_VERSION_METADATA_EVENTS;
+    events.property = &PipeWireBackend::metadataPropertyCallback;
+    return events;
+}();
 
-const pw_stream_events SinkStreamEvents{
-    .version = PW_VERSION_STREAM_EVENTS,
-    .state_changed = &PipeWireBackend::sinkStateCallback,
-    .param_changed = &PipeWireBackend::sinkParamCallback,
-    .process = &PipeWireBackend::sinkProcessCallback
-};
+const pw_stream_events SinkStreamEvents = [] {
+    pw_stream_events events{};
+    events.version = PW_VERSION_STREAM_EVENTS;
+    events.state_changed = &PipeWireBackend::sinkStateCallback;
+    events.param_changed = &PipeWireBackend::sinkParamCallback;
+    events.process = &PipeWireBackend::sinkProcessCallback;
+    return events;
+}();
 
-const pw_stream_events OutputStreamEvents{
-    .version = PW_VERSION_STREAM_EVENTS,
-    .state_changed = &PipeWireBackend::outputStateCallback,
-    .param_changed = &PipeWireBackend::outputParamCallback,
-    .process = &PipeWireBackend::outputProcessCallback
-};
+const pw_stream_events OutputStreamEvents = [] {
+    pw_stream_events events{};
+    events.version = PW_VERSION_STREAM_EVENTS;
+    events.state_changed = &PipeWireBackend::outputStateCallback;
+    events.param_changed = &PipeWireBackend::outputParamCallback;
+    events.process = &PipeWireBackend::outputProcessCallback;
+    return events;
+}();
 
 std::string jsonSinkName(const std::string &json)
 {
@@ -817,17 +827,17 @@ void PipeWireBackend::processSinkBuffer() noexcept
                 const std::size_t frames = availableBytes / stride;
                 const auto *input = reinterpret_cast<const float *>(
                     static_cast<const std::uint8_t *>(audioData.data) + offset);
-                std::size_t offset = 0;
-                while (offset < frames) {
+                std::size_t frameOffset = 0;
+                while (frameOffset < frames) {
                     const std::size_t count = std::min(
-                        frames - offset, m_processBuffer.size() / 2U);
-                    std::copy_n(input + offset * 2U, count * 2U, m_processBuffer.data());
+                        frames - frameOffset, m_processBuffer.size() / 2U);
+                    std::copy_n(input + frameOffset * 2U, count * 2U, m_processBuffer.data());
                     m_processor.process(m_processBuffer.data(), count);
                     const std::size_t pushed = m_ring.push(m_processBuffer.data(), count * 2U);
                     if (pushed < count * 2U)
                         m_overrunFrames.fetch_add((count * 2U - pushed) / 2U,
                                                   std::memory_order_relaxed);
-                    offset += count;
+                    frameOffset += count;
                 }
             }
         }
