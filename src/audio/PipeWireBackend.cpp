@@ -9,15 +9,16 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cstdlib>
 #include <utility>
 
 namespace
 {
 constexpr const char *RuntimeDefaultSinkKey = "default.audio.sink";
 constexpr const char *ConfiguredDefaultSinkKey = "default.configured.audio.sink";
-constexpr const char *TargetNodeKey = "target.node";
+constexpr const char *TargetObjectKey = "target.object";
 constexpr const char *JsonMetadataType = "Spa:String:JSON";
-constexpr const char *IdMetadataType = "Spa:Id";
+constexpr const char *StringMetadataType = "Spa:String";
 
 const pw_core_events CoreEvents{
     .version = PW_VERSION_CORE_EVENTS,
@@ -202,11 +203,13 @@ int PipeWireBackend::metadataPropertyCallback(void *userdata, std::uint32_t subj
         self->m_currentConfiguredSinkValue = value ? value : "";
         if (!self->m_routeStarted)
             self->m_originalConfiguredSinkValue = self->m_currentConfiguredSinkValue;
-    } else if (subject != 0 && spa_streq(key, TargetNodeKey) && !self->m_routeStarted) {
-        auto &previous = self->m_previousTargets[subject];
+    } else if (subject != 0 && spa_streq(key, TargetObjectKey) &&
+               !self->m_routeStarted && !self->m_previousTargets.contains(subject)) {
+        TargetMetadata previous;
         previous.present = value != nullptr;
         previous.value = value ? value : "";
-        previous.type = type ? type : "";
+        previous.type = type ? type : StringMetadataType;
+        self->m_previousTargets.emplace(subject, std::move(previous));
     }
 
     pw_thread_loop_signal(self->m_loop, false);
@@ -251,8 +254,8 @@ void PipeWireBackend::outputParamCallback(void *userdata, std::uint32_t id, cons
     if (parameter == nullptr || id != SPA_PARAM_Format)
         return;
 
-    spa_media_type mediaType{};
-    spa_media_subtype mediaSubtype{};
+    std::uint32_t mediaType{};
+    std::uint32_t mediaSubtype{};
     spa_audio_info_raw audioInfo{};
     if (spa_format_parse(parameter, &mediaType, &mediaSubtype) < 0 ||
         mediaType != SPA_MEDIA_TYPE_audio || mediaSubtype != SPA_MEDIA_SUBTYPE_raw ||
@@ -329,14 +332,43 @@ bool PipeWireBackend::resolveOriginalOutput(QString &errorMessage)
         return false;
     }
 
-    const auto sink = m_audioSinks.find(m_originalSinkName);
-    if (sink == m_audioSinks.end()) {
-        errorMessage = QStringLiteral("The current default audio output is not available in the PipeWire graph.");
-        return false;
+    auto sink = m_audioSinks.find(m_originalSinkName);
+    if (sink == m_audioSinks.end() || sink->second.isVirtual) {
+        // A previous Soundly process may have crashed after changing the
+        // default metadata. In that case the remembered virtual node no
+        // longer exists; choose the highest-priority physical sink instead.
+        sink = m_audioSinks.end();
+        for (auto candidate = m_audioSinks.begin(); candidate != m_audioSinks.end(); ++candidate) {
+            if (candidate->second.isVirtual || candidate->first == VirtualSinkName)
+                continue;
+            if (sink == m_audioSinks.end() ||
+                candidate->second.priority > sink->second.priority)
+                sink = candidate;
+        }
+        if (sink == m_audioSinks.end()) {
+            errorMessage = QStringLiteral("No physical PipeWire audio output is available.");
+            return false;
+        }
+        m_originalSinkName = sink->first;
     }
 
-    m_originalSinkId = sink->second;
-    m_originalSinkDescription = m_originalSinkName;
+    const std::string fallbackValue = sinkJson(m_originalSinkName.c_str());
+    const auto sanitizePreviousDefault = [this, &fallbackValue](const std::string &value) {
+        if (value.empty())
+            return value;
+        const std::string name = jsonSinkName(value);
+        const auto existing = m_audioSinks.find(name);
+        if (existing != m_audioSinks.end() && !existing->second.isVirtual &&
+            name != VirtualSinkName)
+            return value;
+        return fallbackValue;
+    };
+
+    m_originalRuntimeSinkValue = sanitizePreviousDefault(m_currentRuntimeSinkValue);
+    m_originalConfiguredSinkValue = sanitizePreviousDefault(m_currentConfiguredSinkValue);
+    m_originalSinkId = sink->second.id;
+    m_originalSinkDescription = sink->second.description.empty()
+        ? m_originalSinkName : sink->second.description;
     return true;
 }
 
@@ -396,7 +428,8 @@ bool PipeWireBackend::createStreams(QString &errorMessage)
     spa_pod_builder builder = SPA_POD_BUILDER_INIT(formatBuffer, sizeof(formatBuffer));
     const spa_audio_info_raw audioFormat = SPA_AUDIO_INFO_RAW_INIT(
         .format = SPA_AUDIO_FORMAT_F32,
-        .channels = 2
+        .channels = 2,
+        .position = {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR}
     );
     const spa_pod *formatParameters[1]{
         spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &audioFormat)
@@ -456,7 +489,6 @@ bool PipeWireBackend::setMetadata(std::uint32_t subject, const char *key,
 
 bool PipeWireBackend::routeExistingStreams(QString &errorMessage)
 {
-    const std::string target = std::to_string(m_virtualSinkId);
     m_routeStarted = true;
 
     for (const std::uint32_t streamId : m_streamNodeIds) {
@@ -464,7 +496,8 @@ bool PipeWireBackend::routeExistingStreams(QString &errorMessage)
             continue;
         if (!m_previousTargets.contains(streamId))
             m_previousTargets.emplace(streamId, TargetMetadata{});
-        if (!setMetadata(streamId, TargetNodeKey, IdMetadataType, target.c_str())) {
+        if (!setMetadata(streamId, TargetObjectKey, StringMetadataType,
+                         VirtualSinkName)) {
             errorMessage = QStringLiteral("WirePlumber did not allow an existing audio stream to be routed through Soundly.");
             return false;
         }
@@ -496,10 +529,10 @@ void PipeWireBackend::restoreMetadata() noexcept
 
     for (const auto &[streamId, previous] : m_previousTargets) {
         if (previous.present) {
-            pw_metadata_set_property(m_metadata, streamId, TargetNodeKey,
+            pw_metadata_set_property(m_metadata, streamId, TargetObjectKey,
                                      previous.type.c_str(), previous.value.c_str());
         } else {
-            pw_metadata_set_property(m_metadata, streamId, TargetNodeKey, nullptr, nullptr);
+            pw_metadata_set_property(m_metadata, streamId, TargetObjectKey, nullptr, nullptr);
         }
     }
 
@@ -537,7 +570,16 @@ void PipeWireBackend::handleRegistryNode(std::uint32_t id, const spa_dict *prope
         return;
 
     if (spa_streq(mediaClass, "Audio/Sink")) {
-        m_audioSinks[nodeName] = id;
+        SinkInfo sink;
+        sink.id = id;
+        sink.description = spa_dict_lookup(properties, PW_KEY_NODE_DESCRIPTION)
+            ? spa_dict_lookup(properties, PW_KEY_NODE_DESCRIPTION) : nodeName;
+        const char *priority = spa_dict_lookup(properties, "priority.session");
+        if (priority != nullptr)
+            sink.priority = static_cast<int>(std::strtol(priority, nullptr, 10));
+        const char *virtualValue = spa_dict_lookup(properties, PW_KEY_NODE_VIRTUAL);
+        sink.isVirtual = virtualValue != nullptr && spa_streq(virtualValue, "true");
+        m_audioSinks[nodeName] = std::move(sink);
         if (spa_streq(nodeName, VirtualSinkName))
             m_virtualSinkId = id;
         if (spa_streq(nodeName, m_originalSinkName.c_str()))
@@ -552,8 +594,17 @@ void PipeWireBackend::handleRegistryNode(std::uint32_t id, const spa_dict *prope
     if (std::find(m_streamNodeIds.begin(), m_streamNodeIds.end(), id) == m_streamNodeIds.end())
         m_streamNodeIds.push_back(id);
 
-    if (m_routeStarted && m_virtualSinkId != SPA_ID_INVALID)
+    if (m_routeStarted && m_virtualSinkId != SPA_ID_INVALID) {
+        TargetMetadata previous;
+        const char *originalTarget = spa_dict_lookup(properties, TargetObjectKey);
+        if (originalTarget != nullptr) {
+            previous.present = true;
+            previous.value = originalTarget;
+            previous.type = StringMetadataType;
+        }
+        m_previousTargets[id] = std::move(previous);
         routeNewStream(id);
+    }
 }
 
 void PipeWireBackend::routeNewStream(std::uint32_t id)
@@ -564,8 +615,7 @@ void PipeWireBackend::routeNewStream(std::uint32_t id)
     if (!m_previousTargets.contains(id))
         m_previousTargets.emplace(id, TargetMetadata{});
 
-    const std::string target = std::to_string(m_virtualSinkId);
-    setMetadata(id, TargetNodeKey, IdMetadataType, target.c_str());
+    setMetadata(id, TargetObjectKey, StringMetadataType, VirtualSinkName);
 }
 
 bool PipeWireBackend::start(QString &errorMessage)
