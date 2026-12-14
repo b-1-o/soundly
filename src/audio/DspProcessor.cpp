@@ -133,6 +133,31 @@ void DspProcessor::configureForSampleRate(std::uint32_t sampleRate) noexcept
     if (sampleRate == m_configuredSampleRate)
         return;
 
+    const bool changingRate = m_configuredSampleRate != 0;
+    if (changingRate) {
+        // Old delay/filter state belongs to a different sample clock. Reset it
+        // once at the format transition so the new rate cannot replay stale
+        // samples or index an old look-ahead window.
+        for (auto &line : m_reverbLeft)
+            line.fill(0.0F);
+        for (auto &line : m_reverbRight)
+            line.fill(0.0F);
+        m_reverbDampLeft.fill(0.0F);
+        m_reverbDampRight.fill(0.0F);
+        m_reverbPositionLeft.fill(0);
+        m_reverbPositionRight.fill(0);
+        m_limiterDelayLeft.fill(0.0F);
+        m_limiterDelayRight.fill(0.0F);
+        m_limiterPosition = 0;
+        m_limiterCount = 0;
+        m_limiterGain = 1.0F;
+        m_trebleLowLeft = 0.0F;
+        m_trebleLowRight = 0.0F;
+        for (auto &filter : m_eq)
+            filter = Biquad{};
+        m_bassFilter = Biquad{};
+    }
+
     const double rate = static_cast<double>(sampleRate);
     for (std::size_t band = 0; band < EqBandCount; ++band) {
         const float gain = m_eqGain[band].load(std::memory_order_relaxed);
@@ -157,7 +182,8 @@ void DspProcessor::configureForSampleRate(std::uint32_t sampleRate) noexcept
     m_limiterDelayLength = std::clamp<std::size_t>(
         static_cast<std::size_t>(std::llround(rate * 0.00075)),
         1, MaxLimiterDelay - 1);
-    m_limiterPosition %= m_limiterDelayLength;
+    if (!changingRate)
+        m_limiterPosition %= m_limiterDelayLength;
     m_configuredSampleRate = sampleRate;
 }
 
