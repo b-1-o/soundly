@@ -94,6 +94,8 @@ int main(int argc, char *argv[])
     QApplication::setApplicationName(QStringLiteral("Soundly"));
     QApplication::setOrganizationName(QStringLiteral("B1O"));
     QApplication::setApplicationVersion(QStringLiteral("0.2.0"));
+    // Match the installed soundly.desktop ID so Wayland/Hyprland can identify the app.
+    QApplication::setDesktopFileName(QStringLiteral("soundly"));
 
     const QIcon appIcon(QStringLiteral(":/qt/qml/Soundly/data/soundly.svg"));
     QApplication::setWindowIcon(appIcon);
