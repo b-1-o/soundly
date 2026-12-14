@@ -96,7 +96,7 @@ ApplicationWindow {
                         Text { text: "ACTIVE PRESET"; color: window.muted; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1.5 }
                         ComboBox {
                             id: presetBox
-                            model: ["Balanced", "Music", "Spatial", "Bass", "Gaming", "Cinema"]
+                            model: ["Balanced", "Enhanced", "Music", "Spatial", "Bass", "Gaming", "Cinema"]
                             currentIndex: Math.max(0, model.indexOf(soundly.preset))
                             onActivated: soundly.applyPreset(currentText)
                             implicitWidth: 150; palette.text: "#f0edf4"
