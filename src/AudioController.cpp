@@ -8,6 +8,7 @@ AudioController::AudioController(QObject *parent)
     , m_backend(m_processor)
 {
     QSettings settings;
+    const bool hasSavedPreset = settings.contains(QStringLiteral("audio/preset"));
     m_preset = settings.value(QStringLiteral("audio/preset"), m_preset).toString();
     m_bass = settings.value(QStringLiteral("audio/bass"), m_bass).toDouble();
     m_clarity = settings.value(QStringLiteral("audio/clarity"), m_clarity).toDouble();
@@ -20,7 +21,18 @@ AudioController::AudioController(QObject *parent)
         const QString key = QStringLiteral("audio/eq/%1").arg(i);
         m_eq[i] = settings.value(key, 0.0).toDouble();
     }
-    syncDsp();
+
+    // First launch and the old Balanced profile now start from the new General sound.
+    // Legacy names are migrated once so the preset selector always matches the engine.
+    if (!hasSavedPreset || m_preset == QStringLiteral("Balanced")) {
+        applyPreset(QStringLiteral("General"));
+    } else if (m_preset == QStringLiteral("Cinema")) {
+        applyPreset(QStringLiteral("Movies"));
+    } else if (m_preset == QStringLiteral("Bass")) {
+        applyPreset(QStringLiteral("Bass Boost"));
+    } else {
+        syncDsp();
+    }
 
     m_statsTimer.setInterval(500);
     connect(&m_statsTimer, &QTimer::timeout, this, &AudioController::refreshStats);
@@ -231,37 +243,76 @@ void AudioController::setDynamicBoost(double value)
 
 void AudioController::applyPreset(const QString &name)
 {
-    m_preset = name;
+    QString presetName = name.trimmed();
+    if (presetName == QStringLiteral("Balanced"))
+        presetName = QStringLiteral("General");
+    else if (presetName == QStringLiteral("Cinema"))
+        presetName = QStringLiteral("Movies");
+    else if (presetName == QStringLiteral("Bass"))
+        presetName = QStringLiteral("Bass Boost");
+
+    m_preset = presetName;
     m_eq.fill(0.0);
 
-    if (name == QStringLiteral("Enhanced")) {
+    if (presetName == QStringLiteral("General")) {
+        // The everyday profile: fuller low end, clean presence and a restrained stereo lift.
+        m_eq = {-0.8, 0.2, 0.9, 0.5, 0.0, 0.6, 1.0, 1.0, 0.6, 0.2};
+        m_bass = 4.5; m_clarity = 4.2; m_ambience = 1.4; m_width = 3.8; m_masterGain = -2.2;
+        m_leveling = 2.8; m_dynamicBoost = 2.6;
+    } else if (presetName == QStringLiteral("Enhanced")) {
         m_eq = {-1.0, 0.5, 1.0, 0.5, 0.0, 1.0, 1.5, 1.5, 1.0, 0.5};
-        m_bass = 4.5; m_clarity = 4.8; m_ambience = 2.4; m_width = 4.5; m_masterGain = -0.5;
-        m_leveling = 3.0; m_dynamicBoost = 3.5;
-    } else if (name == QStringLiteral("Music")) {
+        m_bass = 4.8; m_clarity = 5.2; m_ambience = 2.2; m_width = 4.8; m_masterGain = -2.8;
+        m_leveling = 3.2; m_dynamicBoost = 3.4;
+    } else if (presetName == QStringLiteral("Music")) {
         m_eq = {-1.5, 0.0, 1.5, 1.0, -0.5, 1.5, 2.2, 2.2, 1.5, 0.5};
-        m_bass = 6.0; m_clarity = 6.5; m_ambience = 2.5; m_width = 5.5; m_masterGain = -1.2;
+        m_bass = 6.0; m_clarity = 6.5; m_ambience = 2.5; m_width = 5.5; m_masterGain = -3.2;
         m_leveling = 3.5; m_dynamicBoost = 4.0;
-    } else if (name == QStringLiteral("Spatial")) {
-        m_eq = {-1.0, -0.5, 0.0, 0.5, 0.5, 1.2, 1.8, 2.0, 1.5, 1.0};
-        m_bass = 2.5; m_clarity = 4.5; m_ambience = 6.5; m_width = 8.0; m_masterGain = -2.0;
-        m_leveling = 2.5; m_dynamicBoost = 2.5;
-    } else if (name == QStringLiteral("Bass")) {
-        m_eq = {2.0, 2.5, 1.5, 0.5, -1.0, -0.5, 0.0, 0.0, 0.0, 0.0};
-        m_bass = 9.0; m_clarity = 3.0; m_ambience = 0.5; m_width = 3.0; m_masterGain = -2.0;
-        m_leveling = 3.0; m_dynamicBoost = 3.0;
-    } else if (name == QStringLiteral("Gaming")) {
+    } else if (presetName == QStringLiteral("Movies")) {
+        m_eq = {1.5, 2.0, 1.4, 0.5, -0.2, 0.5, 1.2, 1.8, 1.5, 1.0};
+        m_bass = 6.2; m_clarity = 4.8; m_ambience = 5.0; m_width = 7.0; m_masterGain = -4.0;
+        m_leveling = 3.2; m_dynamicBoost = 3.2;
+    } else if (presetName == QStringLiteral("Gaming")) {
         m_eq = {-1.0, -1.0, -0.5, 0.5, 2.0, 3.0, 3.5, 3.0, 2.0, 1.0};
-        m_bass = 1.5; m_clarity = 6.0; m_ambience = 0.0; m_width = 5.0; m_masterGain = -2.0;
-        m_leveling = 1.5; m_dynamicBoost = 2.5;
-    } else if (name == QStringLiteral("Cinema")) {
-        m_eq = {2.0, 2.5, 1.5, 0.5, 0.0, 0.5, 1.2, 1.8, 1.5, 1.0};
-        m_bass = 6.0; m_clarity = 4.5; m_ambience = 5.0; m_width = 7.0; m_masterGain = -2.5;
-        m_leveling = 3.0; m_dynamicBoost = 3.0;
+        m_bass = 1.8; m_clarity = 6.2; m_ambience = 0.2; m_width = 5.2; m_masterGain = -3.0;
+        m_leveling = 1.8; m_dynamicBoost = 2.8;
+    } else if (presetName == QStringLiteral("Bass Boost")) {
+        m_eq = {3.0, 3.0, 2.0, 1.0, -0.5, -1.0, -0.5, 0.0, 0.0, 0.0};
+        m_bass = 8.8; m_clarity = 3.4; m_ambience = 0.4; m_width = 2.8; m_masterGain = -5.0;
+        m_leveling = 3.2; m_dynamicBoost = 3.5;
+    } else if (presetName == QStringLiteral("Deep Bass")) {
+        m_eq = {4.0, 3.0, 2.0, 0.5, -1.0, -1.5, -1.0, -0.5, -0.5, -0.5};
+        m_bass = 10.0; m_clarity = 2.8; m_ambience = 0.2; m_width = 2.5; m_masterGain = -6.5;
+        m_leveling = 3.5; m_dynamicBoost = 3.8;
+    } else if (presetName == QStringLiteral("Podcast")) {
+        m_eq = {-1.0, -0.5, 0.5, 2.0, 3.5, 3.0, 1.5, 0.5, 0.0, -0.5};
+        m_bass = 1.5; m_clarity = 5.0; m_ambience = 0.2; m_width = 1.2; m_masterGain = -2.5;
+        m_leveling = 5.0; m_dynamicBoost = 3.2;
+    } else if (presetName == QStringLiteral("Vocal Boost")) {
+        m_eq = {-2.0, -1.0, 0.0, 2.0, 4.0, 3.5, 1.5, 0.5, -0.5, -1.0};
+        m_bass = 1.2; m_clarity = 5.5; m_ambience = 0.5; m_width = 1.8; m_masterGain = -3.0;
+        m_leveling = 4.2; m_dynamicBoost = 3.0;
+    } else if (presetName == QStringLiteral("Treble Boost")) {
+        m_eq = {-2.5, -1.5, -0.5, 0.0, 0.5, 1.5, 2.5, 3.5, 4.0, 3.0};
+        m_bass = 2.0; m_clarity = 8.0; m_ambience = 1.0; m_width = 3.5; m_masterGain = -4.5;
+        m_leveling = 3.0; m_dynamicBoost = 2.4;
+    } else if (presetName == QStringLiteral("Night Mode")) {
+        m_eq = {2.0, 1.5, 1.0, 0.0, -2.0, -2.0, -1.0, 0.0, 0.5, 0.5};
+        m_bass = 2.5; m_clarity = 2.8; m_ambience = 1.0; m_width = 2.2; m_masterGain = -2.0;
+        m_leveling = 6.0; m_dynamicBoost = 4.5;
+    } else if (presetName == QStringLiteral("Spatial")) {
+        m_eq = {-1.0, -0.5, 0.0, 0.5, 0.5, 1.2, 1.8, 2.0, 1.5, 1.0};
+        m_bass = 2.5; m_clarity = 4.5; m_ambience = 6.5; m_width = 8.0; m_masterGain = -4.0;
+        m_leveling = 2.5; m_dynamicBoost = 2.5;
+    } else if (presetName == QStringLiteral("Flat")) {
+        m_eq.fill(0.0);
+        m_bass = 0.0; m_clarity = 0.0; m_ambience = 0.0; m_width = 0.0; m_masterGain = 0.0;
+        m_leveling = 0.0; m_dynamicBoost = 0.0;
     } else {
-        m_preset = QStringLiteral("Balanced");
-        m_bass = 3.0; m_clarity = 3.0; m_ambience = 0.8; m_width = 3.0; m_masterGain = -0.5;
-        m_leveling = 2.0; m_dynamicBoost = 1.5;
+        // Unknown names never leave the UI and engine in a mismatched state.
+        m_preset = QStringLiteral("General");
+        m_eq = {-0.8, 0.2, 0.9, 0.5, 0.0, 0.6, 1.0, 1.0, 0.6, 0.2};
+        m_bass = 4.5; m_clarity = 4.2; m_ambience = 1.4; m_width = 3.8; m_masterGain = -2.2;
+        m_leveling = 2.8; m_dynamicBoost = 2.6;
     }
 
     syncDsp();

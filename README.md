@@ -4,6 +4,8 @@ Soundly is a native Linux system-wide audio enhancer for PipeWire and WirePlumbe
 
 ## Current implementation
 
+The compact desktop panel uses the dark navy and blue-violet glass palette from the BioHub desktop design.
+
 - Native PipeWire virtual sink implemented with `pw_stream` and `media.class=Audio/Sink`.
 - Processed playback stream targeting the previously selected physical audio device.
 - Runtime and configured default-sink metadata updates through PipeWire's metadata API.
@@ -15,13 +17,15 @@ Soundly is a native Linux system-wide audio enhancer for PipeWire and WirePlumbe
 - 10-band peaking EQ (±12 dB), a broad low-shelf bass stage with harmonic enhancement, and a high-shelf clarity stage with harmonic excitation.
 - Adjustable stereo width and a four-line stereo feedback-delay network for spatial ambience.
 - RMS-based volume leveling, dynamic gain and a 0.75 ms look-ahead peak limiter.
-- Stronger ready-made Balanced, Enhanced, Music, Spatial, Bass, Gaming and Cinema profiles with output headroom.
+- Ready-made General, Music, Movies, Gaming, Bass Boost, Deep Bass, Podcast, Vocal Boost, Treble Boost, Night Mode, Spatial, Enhanced and Flat profiles with output headroom.
 - Smooth EQ coefficient and effect-parameter transitions.
 - DSP rate follows the virtual sink's negotiated rate (22.05–192 kHz); output device rate is tracked separately.
-- Balanced, Music, Spatial, Bass, Gaming and Cinema presets.
+- Persistent preset selection, including migration from the old Balanced/Bass/Cinema names.
 - Persistent user settings.
+- System-tray integration with Open, Enable/Disable and Quit actions; closing the window hides it while audio continues.
+- Optional `--background` launch to start hidden in the tray when a StatusNotifier host is available.
 
-The DSP is original Soundly code. It is not a copy of FXSound's implementation.
+The real-time DSP and native PipeWire routing remain original Soundly code. Preset design is inspired by the open-source FXSound for Linux project; attribution and its MIT license are included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Build dependencies
 
@@ -37,16 +41,47 @@ Make sure PipeWire and a session manager such as WirePlumber are running:
 systemctl --user status pipewire wireplumber
 ```
 
-## Build
+## Install as a desktop application
+
+On CachyOS/Arch, install the build dependencies once:
 
 ```bash
-git clone https://github.com/b-1-o/soundly.git
-cd soundly
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/soundly
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative pipewire
 ```
+
+Then, from the cloned repository, run the user installer:
+
+```bash
+bash scripts/install-user.sh
+```
+
+This builds and tests Soundly, installs the executable to `~/.local/bin`, installs its icon, and registers a desktop entry at `~/.local/share/applications/soundly.desktop`. The generated desktop entry contains an absolute executable path and `Terminal=false`.
+
+After installation, open Noctalia Launcher with **Super+Space**, type **Soundly**, and launch it like any other desktop application. No terminal is needed. The launcher scans standard XDG application directories, including `~/.local/share/applications`.
+
+To update Soundly later, pull the latest repository changes and run the same installer again.
+
+### Floating window on Hyprland 0.56+
+
+Hyprland uses a tiling layout by default. A normal Qt window size does not make it float, so add this rule to your `~/.config/hypr/hyprland.lua` (or to the Lua window-rules module loaded by it):
+
+```lua
+hl.window_rule({
+    name = "soundly-floating-window",
+    match = { class = "^soundly$" },
+    float = true,
+    size = { 476, 660 },
+    center = true,
+    fullscreen_state = "0 0",
+    suppress_event = "maximize",
+})
+```
+
+Then run `hyprctl reload`. Soundly sets its Wayland desktop-file identity to `soundly`, matching the installed `soundly.desktop`. To confirm the actual window identity after launching, run `hyprctl activewindow`; its class should be `soundly`. If your environment reports a different class, use that exact value in the rule's `match.class` expression.
+
+## Desktop integration
+
+Soundly uses Qt's native system tray integration. On Linux, a desktop panel or window manager must provide a D-Bus StatusNotifierItem host (for example, a panel with a tray enabled). Closing the window hides it instead of quitting; use **Quit Soundly** from the tray menu to stop processing and restore the original audio route. Launch with `soundly --background` to start hidden when a tray host is available. If no tray host is detected, the normal close action exits the application.
 
 ## Audio routing and recovery
 
@@ -67,7 +102,7 @@ CI does **not** provide a logged-in desktop PipeWire graph or physical DAC. Ther
 - `src/audio/DspProcessor.*` — real-time DSP, sample-rate configuration and look-ahead limiter.
 - `src/audio/PipeWireBackend.*` — native PipeWire virtual sink, output stream, metadata routing and audio counters.
 - `src/AudioController.*` — UI controls, presets and settings persistence.
-- `qml/Main.qml` — desktop interface.
+- `qml/Main.qml` — compact native desktop interface.
 - `tests/dsp_smoke.cpp` — multi-rate DSP safety test.
 
 ## License

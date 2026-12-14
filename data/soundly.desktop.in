@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Soundly
+GenericName=Audio Enhancer
+Comment=System-wide audio enhancement for PipeWire
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/soundly
+TryExec=@CMAKE_INSTALL_FULL_BINDIR@/soundly
+Icon=@SOUNDLY_ICON_FILE@
+Terminal=false
+StartupNotify=true
+StartupWMClass=soundly
+Categories=AudioVideo;Audio;
+Keywords=audio;sound;equalizer;enhancer;pipewire;

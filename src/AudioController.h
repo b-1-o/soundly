@@ -89,6 +89,6 @@ private:
     double m_masterGain{-2.0};
     double m_leveling{1.5};
     double m_dynamicBoost{1.0};
-    QString m_preset{QStringLiteral("Balanced")};
+    QString m_preset{QStringLiteral("General")};
     QString m_status{QStringLiteral("Ready · Native PipeWire backend")};
 };
