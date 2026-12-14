@@ -44,3 +44,13 @@ target_compile_options(soundly PRIVATE
 install(TARGETS soundly RUNTIME DESTINATION bin)
 install(FILES data/soundly.desktop DESTINATION share/applications)
 install(FILES data/soundly.svg DESTINATION share/icons/hicolor/scalable/apps)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(soundly-dsp-smoke
+        tests/dsp_smoke.cpp
+        src/audio/DspProcessor.cpp
+    )
+    target_include_directories(soundly-dsp-smoke PRIVATE src/audio)
+    add_test(NAME dsp-smoke COMMAND soundly-dsp-smoke)
+endif()
