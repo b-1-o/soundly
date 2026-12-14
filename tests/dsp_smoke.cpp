@@ -60,6 +60,45 @@ bool runAtRate(std::uint32_t sampleRate)
 
     return changed;
 }
+
+double measureToneRms(DspProcessor &processor, std::uint32_t sampleRate, double frequency)
+{
+    constexpr std::size_t blockFrames = 256;
+    const std::size_t settleFrames = sampleRate / 4U;
+    const std::size_t measureFrames = sampleRate / 3U;
+    const std::size_t totalFrames = settleFrames + measureFrames;
+    std::vector<float> audio(blockFrames * 2U);
+
+    double squareSum = 0.0;
+    std::size_t measuredSamples = 0;
+    std::size_t processedFrames = 0;
+    while (processedFrames < totalFrames) {
+        const std::size_t frames = std::min(blockFrames, totalFrames - processedFrames);
+        audio.resize(frames * 2U);
+
+        for (std::size_t frame = 0; frame < frames; ++frame) {
+            const double time = static_cast<double>(processedFrames + frame) /
+                                static_cast<double>(sampleRate);
+            const float sample = static_cast<float>(
+                0.12 * std::sin(2.0 * 3.141592653589793 * frequency * time));
+            audio[frame * 2U] = sample;
+            audio[frame * 2U + 1U] = sample;
+        }
+
+        processor.process(audio.data(), frames);
+        for (std::size_t frame = 0; frame < frames; ++frame) {
+            if (processedFrames + frame < settleFrames)
+                continue;
+            squareSum += static_cast<double>(audio[frame * 2U]) * audio[frame * 2U];
+            squareSum += static_cast<double>(audio[frame * 2U + 1U]) * audio[frame * 2U + 1U];
+            measuredSamples += 2U;
+        }
+        processedFrames += frames;
+    }
+
+    return measuredSamples == 0 ? 0.0
+        : std::sqrt(squareSum / static_cast<double>(measuredSamples));
+}
 }
 
 int main()
@@ -79,6 +118,24 @@ int main()
                 return 2;
         }
     }
+
+    // Ensure that the actual tone-shaping stages create a measurable,
+    // intentional difference from a flat signal, not merely finite output.
+    DspProcessor flatBass;
+    DspProcessor enhancedBass;
+    enhancedBass.setBass(8.0F);
+    const double lowReference = measureToneRms(flatBass, 48000U, 70.0);
+    const double lowEnhanced = measureToneRms(enhancedBass, 48000U, 70.0);
+    if (lowReference <= 0.0 || lowEnhanced / lowReference < 1.7)
+        return 3;
+
+    DspProcessor flatClarity;
+    DspProcessor enhancedClarity;
+    enhancedClarity.setClarity(8.0F);
+    const double highReference = measureToneRms(flatClarity, 48000U, 6000.0);
+    const double highEnhanced = measureToneRms(enhancedClarity, 48000U, 6000.0);
+    if (highReference <= 0.0 || highEnhanced / highReference < 1.3)
+        return 4;
 
     return 0;
 }
