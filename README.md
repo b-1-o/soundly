@@ -61,6 +61,24 @@ After installation, open Noctalia Launcher with **Super+Space**, type **Soundly*
 
 To update Soundly later, pull the latest repository changes and run the same installer again.
 
+### Floating window on Hyprland 0.56+
+
+Hyprland uses a tiling layout by default. A normal Qt window size does not make it float, so add this rule to your `~/.config/hypr/hyprland.lua` (or to the Lua window-rules module loaded by it):
+
+```lua
+hl.window_rule({
+    name = "soundly-floating-window",
+    match = { class = "^soundly$" },
+    float = true,
+    size = { 476, 660 },
+    center = true,
+    fullscreen_state = "0 0",
+    suppress_event = "maximize",
+})
+```
+
+Then run `hyprctl reload`. Soundly sets its Wayland desktop-file identity to `soundly`, matching the installed `soundly.desktop`. To confirm the actual window identity after launching, run `hyprctl activewindow`; its class should be `soundly`. If your environment reports a different class, use that exact value in the rule's `match.class` expression.
+
 ## Desktop integration
 
 Soundly uses Qt's native system tray integration. On Linux, a desktop panel or window manager must provide a D-Bus StatusNotifierItem host (for example, a panel with a tray enabled). Closing the window hides it instead of quitting; use **Quit Soundly** from the tray menu to stop processing and restore the original audio route. Launch with `soundly --background` to start hidden when a tray host is available. If no tray host is detected, the normal close action exits the application.
