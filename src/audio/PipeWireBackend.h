@@ -30,13 +30,17 @@ public:
     bool isRunning() const noexcept { return m_running; }
     QString outputDescription() const;
     std::uint32_t sampleRate() const noexcept;
+    std::uint32_t outputSampleRate() const noexcept;
     std::uint64_t underrunFrames() const noexcept;
     std::uint64_t overrunFrames() const noexcept;
+    std::uint64_t bufferStarvationEvents() const noexcept;
 
 private:
     static constexpr const char *VirtualSinkName = "soundly_virtual";
     static constexpr const char *OutputStreamName = "soundly-output";
-    static constexpr std::size_t RingCapacity = 1U << 15U;
+    // 2048 stereo frames at 48 kHz: enough for several graph quanta,
+    // while bounding the worst-case queued audio to roughly 43 ms.
+    static constexpr std::size_t RingCapacity = 1U << 12U;
     static constexpr std::size_t ProcessChunkSamples = 4096;
 
     struct TargetMetadata
@@ -59,6 +63,7 @@ private:
     public:
         std::size_t push(const float *data, std::size_t count) noexcept;
         std::size_t pop(float *data, std::size_t count) noexcept;
+        void clear() noexcept;
     private:
         std::array<float, RingCapacity> m_data{};
         std::atomic<std::uint64_t> m_write{0};
@@ -135,8 +140,10 @@ private:
     std::array<float, ProcessChunkSamples> m_processBuffer{};
 
     std::atomic<std::uint32_t> m_sampleRate{48000};
+    std::atomic<std::uint32_t> m_outputSampleRate{48000};
     std::atomic<std::uint64_t> m_underrunFrames{0};
     std::atomic<std::uint64_t> m_overrunFrames{0};
+    std::atomic<std::uint64_t> m_bufferStarvationEvents{0};
 
     bool m_metadataReady{false};
     bool m_routeStarted{false};
