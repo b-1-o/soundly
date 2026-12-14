@@ -2,13 +2,13 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD_DIR="${SOUNDLY_BUILD_DIR:-${ROOT_DIR}/build}"
-INSTALL_PREFIX="${SOUNDLY_INSTALL_PREFIX:-${HOME}/.local}"
-
 if [[ -z "${HOME:-}" ]]; then
     echo "HOME is not set; cannot choose a user install directory." >&2
     exit 1
 fi
+
+BUILD_DIR="${SOUNDLY_BUILD_DIR:-${ROOT_DIR}/build}"
+INSTALL_PREFIX="${SOUNDLY_INSTALL_PREFIX:-${HOME}/.local}"
 
 for tool in cmake ninja; do
     if ! command -v "$tool" >/dev/null 2>&1; then
