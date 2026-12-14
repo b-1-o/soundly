@@ -1,9 +1,10 @@
 #pragma once
 
 #include "audio/DspProcessor.h"
-#include "audio/PulseAudioBackend.h"
+#include "audio/PipeWireBackend.h"
 
 #include <QObject>
+#include <QTimer>
 #include <QVariantList>
 
 #include <array>
@@ -14,6 +15,9 @@ class AudioController final : public QObject
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString outputDevice READ outputDevice NOTIFY statusChanged)
+    Q_PROPERTY(quint32 sampleRate READ sampleRate NOTIFY statsChanged)
+    Q_PROPERTY(qulonglong underrunFrames READ underrunFrames NOTIFY statsChanged)
+    Q_PROPERTY(qulonglong overrunFrames READ overrunFrames NOTIFY statsChanged)
     Q_PROPERTY(QVariantList eqBands READ eqBands NOTIFY settingsChanged)
     Q_PROPERTY(double bass READ bass WRITE setBass NOTIFY settingsChanged)
     Q_PROPERTY(double clarity READ clarity WRITE setClarity NOTIFY settingsChanged)
@@ -31,6 +35,9 @@ public:
     bool active() const noexcept { return m_backend.isRunning(); }
     QString status() const { return m_status; }
     QString outputDevice() const;
+    quint32 sampleRate() const noexcept;
+    qulonglong underrunFrames() const noexcept;
+    qulonglong overrunFrames() const noexcept;
     QVariantList eqBands() const;
     double bass() const noexcept { return m_bass; }
     double clarity() const noexcept { return m_clarity; }
@@ -59,14 +66,17 @@ signals:
     void activeChanged();
     void statusChanged();
     void settingsChanged();
+    void statsChanged();
 
 private:
     void syncDsp();
     void saveSettings() const;
     void setStatus(const QString &status);
+    void refreshStats();
 
     DspProcessor m_processor;
-    PulseAudioBackend m_backend;
+    PipeWireBackend m_backend;
+    QTimer m_statsTimer;
     std::array<double, DspProcessor::EqBandCount> m_eq{};
     double m_bass{2.0};
     double m_clarity{2.0};
@@ -76,5 +86,5 @@ private:
     double m_leveling{1.5};
     double m_dynamicBoost{1.0};
     QString m_preset{QStringLiteral("Balanced")};
-    QString m_status{QStringLiteral("Ready · PipeWire audio backend")};
+    QString m_status{QStringLiteral("Ready · Native PipeWire backend")};
 };
