@@ -57,6 +57,8 @@ private:
         std::atomic<std::uint64_t> m_read{0};
     };
 
+public:
+    // C callbacks are public so PipeWire's static event tables can reference them.
     static void coreDoneCallback(void *userdata, std::uint32_t id, int sequence);
     static void coreErrorCallback(void *userdata, std::uint32_t id, int sequence,
                                   int result, const char *message);
@@ -75,6 +77,7 @@ private:
     static void sinkProcessCallback(void *userdata);
     static void outputProcessCallback(void *userdata);
 
+private:
     bool waitForCoreSync();
     bool waitForStreamReady(pw_stream *stream);
     bool bindDefaultMetadata();
